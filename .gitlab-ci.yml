@@ -1,13 +1,30 @@
 stages:
-    - build
+  - build
+  - release
 
-compiler_cpp:
-    stage: build
-    image: gcc:latest
-    script:
-        - g++ -O2 -Wall main.cpp -o simulator
-    artifacts:
-        name: "simulator-$CI_COMMIT_SHORT_SHA"
-        paths:
-            - simulator
-        expire_in: 6 month
+build:
+  stage: build
+  image: gcc:latest
+  script:
+    - g++ -O2 -Wall main.cpp -o simulator
+  artifacts:
+    name: "simulator-$CI_COMMIT_SHORT_SHA"
+    paths:
+      - simulator
+    expire_in: 6 months
+
+release:
+  stage: release
+  image: registry.gitlab.com/gitlab-org/release-cli:latest
+  rules:
+    - if: $CI_COMMIT_BRANCH == "master"
+  script:
+    - echo "Launch release"
+  release:
+    tag_name: "build-$CI_COMMIT_SHORT_SHA"
+    name: "Simulator ($CI_COMMIT_SHORT_SHA)"
+    description: "Release from master"
+    assets:
+      links:
+        - name: "simulator"
+          url: "${CI_PROJECT_URL}/-/jobs/artifacts/master/raw/simulator?job=build"
