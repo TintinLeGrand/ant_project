@@ -1,0 +1,13 @@
+stages:
+    - build
+
+compiler_cpp:
+    stage: build
+    image: gcc:latest
+    script:
+        - g++ -O2 -Wall main.cpp -o simulator
+    artifacts:
+        name: "simulator-$CI_COMMIT_SHORT_SHA"
+        paths:
+            - simulator
+        expire_in: 6 month
