@@ -2,15 +2,43 @@ stages:
   - build
   - release
 
-build:
+build_linux:
   stage: build
   image: gcc:latest
+  rules:
+    - if: $CI_COMMIT_BRANCH == "master"
   script:
-    - g++ -O2 -Wall main.cpp -o simulator
+    - g++ -O2 -Wall main.cpp -o simulator-linux
   artifacts:
-    name: "simulator-$CI_COMMIT_SHORT_SHA"
     paths:
-      - simulator
+      - simulator-linux
+    expire_in: 6 months
+
+build_windows:
+  stage: build
+  image: gcc:latest
+  rules:
+    - if: $CI_COMMIT_BRANCH == "master"
+  script:
+    - apt-get update && apt-get install -y g++-mingw-w64-x86-64
+    - x86_64-w64-mingw32-g++ -O2 -Wall -static main.cpp -o simulator-windows.exe
+  artifacts:
+    paths:
+      - simulator-windows.exe
+    expire_in: 6 months
+
+build_macos:
+  stage: build
+  image: debian:bookworm-slim
+  rules:
+    - if: $CI_COMMIT_BRANCH == "master"
+  script:
+    - apt-get update && apt-get install -y curl xz-utils
+    - curl -L https://ziglang.org/download/0.13.0/zig-linux-x86_64-0.13.0.tar.xz | tar -xJ
+    - ./zig-linux-x86_64-0.13.0/zig c++ -target aarch64-macos -O2 -Wall main.cpp -o simulator-macos
+  artifacts:
+    paths:
+      - simulator-macos
     expire_in: 6 months
 
 release:
@@ -19,12 +47,16 @@ release:
   rules:
     - if: $CI_COMMIT_BRANCH == "master"
   script:
-    - echo "Launch release"
+    - echo "Release all compilled files"
   release:
     tag_name: "build-$CI_COMMIT_SHORT_SHA"
     name: "Simulator ($CI_COMMIT_SHORT_SHA)"
-    description: "Release from master"
+    description: "Release all copmiled files"
     assets:
       links:
-        - name: "simulator"
-          url: "${CI_PROJECT_URL}/-/jobs/artifacts/master/raw/simulator?job=build"
+        - name: "simulator-linux"
+          url: "${CI_PROJECT_URL}/-/jobs/artifacts/master/raw/simulator-linux?job=build_linux"
+        - name: "simulator-windows.exe"
+          url: "${CI_PROJECT_URL}/-/jobs/artifacts/master/raw/simulator-windows.exe?job=build_windows"
+        - name: "simulator-macos"
+          url: "${CI_PROJECT_URL}/-/jobs/artifacts/master/raw/simulator-macos?job=build_macos"
