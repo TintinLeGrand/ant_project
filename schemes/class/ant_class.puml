@@ -1,0 +1,112 @@
+@startuml AntColonyBalanced
+skinparam classAttributeIconSize 0
+hide empty members
+
+package "Simulation & Sorties" {
+  class Simulator {
+    - currentHour : int
+    - grid : Grid
+    - colony : Colony
+    + run()
+    + step()
+  }
+
+  class EvolutionLogger {
+    - filename : string
+    + logStep()
+  }
+
+  class Viewer {
+    + render()
+  }
+}
+
+package "Colonie & Fourmis" {
+  class Colony {
+    - center : Position
+    - foodStock : double
+    - size : int
+    + evolve()
+    + spawnAnt()
+    + expand()
+  }
+
+  abstract class Ant {
+    # position : Position
+    # age : int
+    # alive : bool
+    + {abstract} act(grid : Grid, colony : Colony)
+    + move()
+  }
+
+  class Queen {
+    - lifespan : int
+    - wasAttacked : bool
+    + act(grid : Grid, colony : Colony)
+    + reproduce()
+  }
+
+  class Worker {
+    - isMajor : bool
+    - carryingFood : bool
+    - pheromoneReserve : double
+    + act(grid : Grid, colony : Colony)
+    + forage()
+    + dropPheromone()
+  }
+
+  class Scout {
+    + act(grid : Grid, colony : Colony)
+    + explore()
+  }
+
+  class Soldier {
+    + act(grid : Grid, colony : Colony)
+    + attack(enemy : Slaver)
+  }
+
+  class Slaver {
+    - position : Position
+    - stolenLarvae : int
+    - hunger : int
+    + act(grid : Grid, colony : Colony)
+    + stealLarva()
+  }
+}
+
+package "Environnement" {
+  class Grid {
+    - width : int
+    - height : int
+    + updatePheromones()
+    + getCell(pos : Position) : Cell
+  }
+
+  class Cell {
+    - type : CellType
+    - foodAmount : double
+    - pheromoneLevel : double
+    - explored : bool
+    + evaporate()
+    + diffuse()
+  }
+}
+
+Simulator "1" *-- "1" Grid
+Simulator "1" *-- "1" Colony
+Simulator "1" --> "1" EvolutionLogger
+Simulator "1" --> "0..1" Viewer
+
+Colony "1" *-- "1" Queen
+Colony "1" *-- "*" Ant
+Colony "1" *-- "*" Slaver : affronte
+Colony --> Grid
+
+Ant <|-- Queen
+Ant <|-- Worker
+Ant <|-- Scout
+Ant <|-- Soldier
+
+Grid "1" *-- "*" Cell
+
+@enduml

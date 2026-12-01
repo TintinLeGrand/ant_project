@@ -1,0 +1,31 @@
+@startuml AntColonySequence
+autonumber
+hide footbox
+
+actor "User" as User
+participant "Simulator" as Sim
+participant "Colony" as Colony
+participant "Ant" as Ant
+participant "Grid" as Grid
+participant "Logger & Viewer" as Out
+
+loop à chaque tour (1 h)
+  Sim -> Colony : step(grid)
+  Colony -> Ant : act(grid, colony)
+  Ant -> Grid : lire / modifier case\n(nourriture, phéromones)
+
+  alt fin de journée (24 h)
+    Colony -> Colony : produire nouvelles fourmis\n& consommer nourriture
+  end
+
+  alt arrivée esclavagiste (tous les 5 à 10 j)
+    Sim -> Grid : faire entrer Slaver\n(par un coin)
+  end
+
+  Sim -> Grid : updatePheromones()\n(évaporation & diffusion)
+  Sim -> Out : enregistrer évolution\n& rafraîchir affichage
+end
+
+Out --> User : courbes (Gnuplot) & vue simulation
+
+@enduml

@@ -1,0 +1,55 @@
+@startuml AntColonyStateDiagram
+skinparam state {
+  BackgroundColor #F8FAFC
+  BorderColor #334155
+  ArrowColor #1E293B
+}
+
+state "Ouvrière (Worker)" as WorkerStates {
+  [*] --> Mineure : naissance\n(âge < 15 jours)
+
+  Mineure : Maintien & expansion\nde la colonie
+  Mineure --> Majeure : âge >= 15 jours
+  Mineure --> Morte : mort (âge / faim)
+
+  state "Majeure (active)" as Majeure {
+    [*] --> RechercheNourriture
+
+    RechercheNourriture : Suit les phéromones\nou garde sa direction
+    RechercheNourriture --> RetourAvecNourriture : nourriture trouvée\n(prend 1 unité)
+
+    RetourAvecNourriture : Suit la mémoire du chemin\nDépose phéromones décroissantes
+    RetourAvecNourriture --> DepotEtRecharge : arrivée à la colonie
+
+    DepotEtRecharge : Dépose la nourriture\nRecharge réserve phéromones (500)
+    DepotEtRecharge --> RechercheNourriture : repart en recherche
+  }
+
+  Majeure --> MorteAvecCharge : mort en transportant\nde la nourriture
+  Majeure --> Morte : mort (âge / faim)
+
+  MorteAvecCharge : Laisse tomber la \nnourriture sur la case
+  MorteAvecCharge --> [*]
+
+  Morte --> [*]
+}
+
+state "Fourmi esclavagiste (Slaver)" as SlaverStates {
+  [*] --> EntreeTerrain : arrivée aléatoire\n(tous les 5 à 10 jours,\npar un coin)
+
+  EntreeTerrain --> Infiltration : progresse vers\nla colonie
+
+  Infiltration : Cherche et vole\ndes larves
+  Infiltration --> RetourColonie : larves capturées\n(ou stock épuisé)
+  Infiltration --> MorteEsclavagiste : tuée par un soldat\nou faim (10 j max)
+
+  RetourColonie : Retourne vers sa colonie\navec les larves volées
+  RetourColonie --> Echappee : sortie du terrain
+  RetourColonie --> TueeAvecLarves : tuée par un soldat\n(réintégration des larves)
+
+  TueeAvecLarves --> [*]
+  Echappee --> [*]
+  MorteEsclavagiste --> [*]
+}
+
+@enduml
