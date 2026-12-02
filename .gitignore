@@ -1,3 +1,9 @@
+# config
+.vscode/
+
+# google test files
+third_party/
 
 # out file
 simulator*
+build/
