@@ -1,7 +1,13 @@
-enum CellType
+#ifndef MODELS_CELL_HPP
+#define MODELS_CELL_HPP
+
+enum class CellType
 {
-    // types
-}
+    EMPTY,
+    FOOD,
+    NEST,
+    OBSTACLE
+};
 
 class Cell
 {
@@ -12,17 +18,16 @@ private:
     bool explored;
 
 public:
-    Cell()
-    {
-    }
+    Cell();
+    explicit Cell(CellType type);
 
-    void evaporate()
-    {
-        return;
-    }
+    void evaporate();
+    void diffuse();
 
-    void diffuse()
-    {
-        return;
-    }
+    CellType getType() const;
+    double getFoodAmount() const;
+    double getPheromoneLevel() const;
+    bool isExplored() const;
 };
+
+#endif
