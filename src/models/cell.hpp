@@ -26,8 +26,12 @@ public:
 
     CellType getType() const;
     double getFoodAmount() const;
+    void addFoodAmount(double food);
+    void removeFoodAmount(double food);
     double getPheromoneLevel() const;
+    void setPheromoneLevel(double pheromone);
     bool isExplored() const;
+    void setExplore();
 };
 
 #endif
