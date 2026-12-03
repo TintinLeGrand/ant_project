@@ -8,7 +8,7 @@ build_linux:
   rules:
     - if: $CI_COMMIT_BRANCH == "master"
   script:
-    - g++ -O2 -Wall main.cpp -o simulator-linux
+    - g++ -O2 -Wall src/main.cpp -o simulator-linux
   artifacts:
     paths:
       - simulator-linux
@@ -21,7 +21,7 @@ build_windows:
     - if: $CI_COMMIT_BRANCH == "master"
   script:
     - apt-get update && apt-get install -y g++-mingw-w64-x86-64
-    - x86_64-w64-mingw32-g++ -O2 -Wall -static main.cpp -o simulator-windows.exe
+    - x86_64-w64-mingw32-g++ -O2 -Wall -static src/main.cpp -o simulator-windows.exe
   artifacts:
     paths:
       - simulator-windows.exe
@@ -35,7 +35,7 @@ build_macos:
   script:
     - apt-get update && apt-get install -y curl xz-utils
     - curl -L https://ziglang.org/download/0.13.0/zig-linux-x86_64-0.13.0.tar.xz | tar -xJ
-    - ./zig-linux-x86_64-0.13.0/zig c++ -target aarch64-macos -O2 -Wall main.cpp -o simulator-macos
+    - ./zig-linux-x86_64-0.13.0/zig c++ -target aarch64-macos -O2 -Wall src/main.cpp -o simulator-macos
   artifacts:
     paths:
       - simulator-macos
