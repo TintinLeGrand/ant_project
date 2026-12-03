@@ -2,6 +2,7 @@
 
 #include <iostream>
 #include <stdexcept>
+#include <cell.hpp>
 
 EvolutionLogger::EvolutionLogger(const std::string& filename)
 
@@ -31,18 +32,42 @@ void EvolutionLogger::logStep(int hour, const Grid& grid) {
         return;
     }
 
+    double totalFoodOnGrid = 0.0;
+    
+    double totalPheromones = 0.0;
+    
+    size_t exploredCells = 0;
+
+    for (int y = 0; y < grid.getHeight(); ++y) {
+    
+        for (int x = 0; x < grid.getWidth(); ++x) {
+    
+            const Cell& cell = grid.at(x, y); // à adapter selon la méthode d'accès de Grid
+    
+            totalFoodOnGrid += cell.getFoodAmount();
+    
+            totalPheromones += cell.getPheromoneLevel();
+    
+            if (cell.isExplored()) {
+                ++exploredCells;
+            }
+        }
+    }
+
     const int day = hour / 24;
 
-    // TODO : remplacer compteurs provisoires par valeurs Colony
+    // TODO : remplacer les 0 provisoires par les vraies métriques de Colony dès qu'elle existe
     outputFile_ << hour << " "
                 << day << " "
-                << 0 << " "
-                << 0 << " "
-                << 0 << " "
-                << 0 << " "
-                << 0 << " "
-                << 0.0 << " "
-                << 0.0 << "\n";
+                << 0 << " "                // total_ants
+                << 0 << " "                // workers
+                << 0 << " "                // scouts
+                << 0 << " "                // soldiers
+                << 0 << " "                // slavers
+                << 0.0 << " "              // nest_food_stock
+                << totalFoodOnGrid << " "  // terrain_food
+                << totalPheromones << " "  // total_pheromones
+                << exploredCells << "\n";
 }
 
 Simulator::Simulator(const SimulationConfig& config, const std::string& logPath) : config_(config), grid_(config_.gridWidth, config_.gridHeight), logger_(logPath), currentHour_(0), rng_(std::random_device{}()) {
@@ -60,7 +85,6 @@ void Simulator::stepHour() {
     ++currentHour_;
 
     // TODO : appeler colony.stepHour(grid_, config_, currentHour_)
-
     if (currentHour_ % config_.hoursPerDay == 0) {
         // TODO : events (naissances, consommation, reset compteurs)
     }
