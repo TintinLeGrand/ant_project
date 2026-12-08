@@ -2,7 +2,7 @@
 
 #include <iostream>
 #include <stdexcept>
-#include <cell.hpp>
+#include "../models/cell.hpp"
 
 EvolutionLogger::EvolutionLogger(const std::string& filename)
 
