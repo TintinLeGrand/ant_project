@@ -30,12 +30,32 @@ double Cell::getFoodAmount() const
     return foodAmount;
 }
 
+void Cell::addFoodAmount(double food)
+{
+    foodAmount += food;
+}
+
+void Cell::removeFoodAmount(double food)
+{
+    foodAmount -= food;
+}
+
 double Cell::getPheromoneLevel() const
 {
     return pheromoneLevel;
 }
 
+void Cell::setPheromoneLevel(double pheromone)
+{
+    pheromoneLevel = pheromone;
+}
+
 bool Cell::isExplored() const
 {
     return explored;
+}
+
+void Cell::setExplore()
+{
+    explored = true;
 }
