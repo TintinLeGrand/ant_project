@@ -3,6 +3,7 @@
 #include <iostream>
 #include <stdexcept>
 #include "../models/cell.hpp"
+#include "../models/grid.hpp"
 
 EvolutionLogger::EvolutionLogger(const std::string& filename)
 
@@ -42,7 +43,7 @@ void EvolutionLogger::logStep(int hour, const Grid& grid) {
     
         for (int x = 0; x < grid.getWidth(); ++x) {
     
-            const Cell& cell = grid.at(x, y); // à adapter selon la méthode d'accès de Grid
+            const Cell& cell = grid.getCell(Position(x, y));
     
             totalFoodOnGrid += cell.getFoodAmount();
     
@@ -95,7 +96,8 @@ void Simulator::stepHour() {
         nextSlaverHour_ = computeNextSlaverHour();
     }
 
-    // TODO : appeler grid_.updatePheromones(...)
+    grid_.updatePheromones();
+    
     logger_.logStep(currentHour_, grid_);
 }
 
