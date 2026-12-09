@@ -2,74 +2,6 @@
 
 #include <iostream>
 #include <stdexcept>
-#include "../models/cell.hpp"
-#include "../models/grid.hpp"
-
-EvolutionLogger::EvolutionLogger(const std::string& filename)
-
-    : outputFile_(filename, std::ios::out | std::ios::trunc) {
-
-    if (!outputFile_.is_open()) {
-        throw std::runtime_error("erreur ouverture fichier log : " + filename);
-    }
-
-    writeHeader();
-}
-
-EvolutionLogger::~EvolutionLogger() {
-
-    if (outputFile_.is_open()) {
-        outputFile_.flush();
-    }
-}
-
-void EvolutionLogger::writeHeader() {
-    outputFile_ << "# hour day total_ants workers scouts soldiers slavers colony_food total_pheromones\n";
-}
-
-void EvolutionLogger::logStep(int hour, const Grid& grid) {
-
-    if (!outputFile_.is_open()) {
-        return;
-    }
-
-    double totalFoodOnGrid = 0.0;
-    
-    double totalPheromones = 0.0;
-    
-    size_t exploredCells = 0;
-
-    for (int y = 0; y < grid.getHeight(); ++y) {
-    
-        for (int x = 0; x < grid.getWidth(); ++x) {
-    
-            const Cell& cell = grid.getCell(Position(x, y));
-    
-            totalFoodOnGrid += cell.getFoodAmount();
-    
-            totalPheromones += cell.getPheromoneLevel();
-    
-            if (cell.isExplored()) {
-                ++exploredCells;
-            }
-        }
-    }
-
-    const int day = hour / 24;
-
-    // TODO : remplacer les 0 provisoires par les vraies métriques de Colony dès qu'elle existe
-    outputFile_ << hour << " "
-                << day << " "
-                << 0 << " "                // total_ants
-                << 0 << " "                // workers
-                << 0 << " "                // scouts
-                << 0 << " "                // soldiers
-                << 0 << " "                // slavers
-                << 0.0 << " "              // nest_food_stock
-                << totalFoodOnGrid << " "  // terrain_food
-                << totalPheromones << " "  // total_pheromones
-                << exploredCells << "\n";
-}
 
 Simulator::Simulator(const SimulationConfig& config, const std::string& logPath) : config_(config), grid_(config_.gridWidth, config_.gridHeight), logger_(logPath), currentHour_(0), rng_(std::random_device{}()) {
     nextSlaverHour_ = computeNextSlaverHour();
@@ -91,14 +23,20 @@ void Simulator::stepHour() {
     }
 
     if (currentHour_ >= nextSlaverHour_) {
-
         // TODO : esclavagiste dans un coin
         nextSlaverHour_ = computeNextSlaverHour();
     }
 
     grid_.updatePheromones();
-    
-    logger_.logStep(currentHour_, grid_);
+
+    double totalPheromones = 0.0;
+    for (int y = 0; y < grid_.getHeight(); ++y) {
+        for (int x = 0; x < grid_.getWidth(); ++x) {
+            totalPheromones += grid_.getCell(Position(x, y)).getPheromoneLevel();
+        }
+    }
+
+    logger_.logStep(currentHour_, 0, 0.0, totalPheromones);
 }
 
 void Simulator::run(IViewer* viewer) {

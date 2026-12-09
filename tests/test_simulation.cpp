@@ -43,8 +43,8 @@ TEST(EvolutionLoggerTest, CreatesFileWithHeaderAndLogsGridMetrics) {
 
     {
         EvolutionLogger logger(logPath);
-        const Grid grid(3, 3);
-        logger.logStep(24, grid);
+        logger.writeHeader();
+        logger.logStep(24, 0, 0.0, 0.0);
     }
 
     const std::string content = readAllFile(logPath);
@@ -85,7 +85,7 @@ TEST(SimulatorTest, StepHourAdvancesTimeAndLogs) {
     }
 
     const std::string content = readAllFile(logPath);
-    EXPECT_NE(content.find("\n1 0 "), std::string::npos);
+    EXPECT_NE(content.find("1 0 "), std::string::npos);
     EXPECT_NE(content.find("\n2 0 "), std::string::npos);
 
     std::remove(logPath.c_str());

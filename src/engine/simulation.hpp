@@ -6,6 +6,7 @@
 #include <string>
 
 #include "../models/grid.hpp"
+#include "evolution_logger.hpp"
 
 class Colony;
 
@@ -26,21 +27,6 @@ struct SimulationConfig {
     int antLifespanYears = 1;
     int hoursPerDay = 24;
     int daysPerYear = 365;
-};
-
-class EvolutionLogger {
-public:
-    explicit EvolutionLogger(const std::string& filename);
-    ~EvolutionLogger();
-
-    EvolutionLogger(const EvolutionLogger&) = delete;
-    EvolutionLogger& operator=(const EvolutionLogger&) = delete;
-
-    void writeHeader();
-    void logStep(int hour, const Grid& grid /*, const Colony& colony */);
-
-private:
-    std::ofstream outputFile_;
 };
 
 class IViewer {
