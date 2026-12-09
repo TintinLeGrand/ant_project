@@ -1,21 +1,6 @@
 #include <gtest/gtest.h>
 
-struct Position {
-    int x = 0;
-    int y = 0;
-
-    bool operator==(const Position& other) const {
-        return x == other.x && y == other.y;
-    }
-};
-
-enum class AntRole {
-    QUEEN,
-    WORKER,
-    SCOUT,
-    SOLDIER,
-    SLAVER
-};
+class Grid; class Colony;
 
 #include "models/ant.hpp"
 

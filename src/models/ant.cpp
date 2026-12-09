@@ -1,4 +1,6 @@
 #include "models/ant.hpp"
+#include "models/position.hpp"
+#include "models/ant_role.hpp"
 
 Ant::Ant(int id,
          AntRole role,
