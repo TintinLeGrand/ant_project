@@ -105,7 +105,6 @@ void Simulator::run(IViewer* viewer) {
     const int maxHours = config_.queenLifespanYears * config_.daysPerYear * config_.hoursPerDay;
 
     while (currentHour_ < maxHours) {
-        
         if (viewer != nullptr && !viewer->isOpen()) {
             break;
         }
