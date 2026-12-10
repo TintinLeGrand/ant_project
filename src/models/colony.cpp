@@ -1,5 +1,5 @@
 #include "colony.hpp"
-#include "ant.hpp"
+#include "ants/ant.hpp"
 
 Colony::Colony(const Position& center, double foodStock, int size)
     : center(center), foodStock(foodStock), size(size)
