@@ -1,15 +1,15 @@
 #include <gtest/gtest.h>
 
-#include "models/ant_role.hpp"
+#include "models/ants/ant_role.hpp"
 #include "models/cell.hpp"
 #include "models/grid.hpp"
 #include "models/position.hpp"
-#include "models/queen.hpp"
-#include "models/worker.hpp"
-#include "models/worker_stage.hpp"
-#include "models/scout.hpp"
-#include "models/soldier.hpp"
-#include "models/slaver.hpp"
+#include "models/ants/queen.hpp"
+#include "models/ants/worker.hpp"
+#include "models/ants/worker_stage.hpp"
+#include "models/ants/scout.hpp"
+#include "models/ants/soldier.hpp"
+#include "models/ants/slaver.hpp"
 
 class Colony {};
 

@@ -1,4 +1,4 @@
-#include "models/queen.hpp"
+#include "models/ants/queen.hpp"
 
 Queen::Queen(int id, const Position& center, int maxAgeHours)
     : Ant(id, AntRole::QUEEN, center, center, maxAgeHours) {}

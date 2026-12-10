@@ -1,4 +1,4 @@
-#include "models/worker.hpp"
+#include "models/ants/worker.hpp"
 
 #include "models/cell.hpp"
 #include "models/grid.hpp"

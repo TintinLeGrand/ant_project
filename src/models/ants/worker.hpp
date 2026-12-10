@@ -1,10 +1,10 @@
 #ifndef ANT_PROJECT_MODELS_WORKER_HPP
 #define ANT_PROJECT_MODELS_WORKER_HPP
 
-#include "models/ant.hpp"
-#include "models/ant_role.hpp"
+#include "models/ants/ant.hpp"
+#include "models/ants/ant_role.hpp"
 #include "models/position.hpp"
-#include "models/worker_stage.hpp"
+#include "models/ants/worker_stage.hpp"
 
 class Worker : public Ant {
 public:

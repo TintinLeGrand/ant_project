@@ -12,14 +12,8 @@ GTEST_DIR    := $(THIRD_PARTY)/googletest/googletest
 BUILD_DIR    := build
 OBJ_DIR      := $(BUILD_DIR)/obj
 
-SRCS         := $(wildcard $(SRC_DIR)/*.cpp) \
-                $(wildcard $(SRC_DIR)/models/*.cpp) \
-                $(wildcard $(SRC_DIR)/engine/*.cpp) \
-                $(wildcard $(SRC_DIR)/ui/*.cpp)
-HEADERS      := $(wildcard $(SRC_DIR)/*.hpp) \
-                $(wildcard $(SRC_DIR)/models/*.hpp) \
-                $(wildcard $(SRC_DIR)/engine/*.hpp) \
-                $(wildcard $(SRC_DIR)/ui/*.hpp)
+SRCS         := $(shell find $(SRC_DIR) -name '*.cpp')
+HEADERS      := $(shell find $(SRC_DIR) -name '*.hpp')
 OBJS         := $(SRCS:$(SRC_DIR)/%.cpp=$(OBJ_DIR)/%.o)
 
 APP_SRCS     := $(filter-out $(SRC_DIR)/main.cpp, $(SRCS))

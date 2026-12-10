@@ -1,8 +1,8 @@
 #ifndef ANT_PROJECT_MODELS_QUEEN_HPP
 #define ANT_PROJECT_MODELS_QUEEN_HPP
 
-#include "models/ant.hpp"
-#include "models/ant_role.hpp"
+#include "models/ants/ant.hpp"
+#include "models/ants/ant_role.hpp"
 #include "models/position.hpp"
 
 class Queen : public Ant {

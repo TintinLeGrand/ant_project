@@ -2,7 +2,7 @@
 
 class Grid; class Colony;
 
-#include "models/ant.hpp"
+#include "models/ants/ant.hpp"
 
 namespace {
 

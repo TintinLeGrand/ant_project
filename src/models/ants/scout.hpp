@@ -2,7 +2,7 @@
 #define ANT_PROJECT_MODELS_SCOUT_HPP
 
 #include "models/position.hpp"
-#include "models/worker.hpp"
+#include "models/ants/worker.hpp"
 
 class Scout : public Worker {
 public:

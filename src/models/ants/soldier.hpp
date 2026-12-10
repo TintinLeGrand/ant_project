@@ -1,7 +1,7 @@
 #ifndef ANT_PROJECT_MODELS_SOLDIER_HPP
 #define ANT_PROJECT_MODELS_SOLDIER_HPP
 
-#include "models/ant.hpp"
+#include "models/ants/ant.hpp"
 #include "models/position.hpp"
 
 class Slaver;

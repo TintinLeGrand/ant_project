@@ -1,9 +1,9 @@
-#include "models/slaver.hpp"
+#include "models/ants/slaver.hpp"
 
 #include <algorithm>
 #include <cstdlib>
 
-#include "models/ant_role.hpp"
+#include "models/ants/ant_role.hpp"
 #include "models/cell.hpp"
 #include "models/grid.hpp"
 

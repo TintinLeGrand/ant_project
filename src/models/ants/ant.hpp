@@ -3,7 +3,7 @@
 
 #include <vector>
 
-#include "models/ant_role.hpp"
+#include "models/ants/ant_role.hpp"
 #include "models/position.hpp"
 
 class Grid;

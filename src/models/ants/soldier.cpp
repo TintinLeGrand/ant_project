@@ -1,9 +1,9 @@
-#include "models/soldier.hpp"
+#include "models/ants/soldier.hpp"
 
 #include <random>
 #include <vector>
 
-#include "models/ant_role.hpp"
+#include "models/ants/ant_role.hpp"
 #include "models/cell.hpp"
 #include "models/grid.hpp"
 
