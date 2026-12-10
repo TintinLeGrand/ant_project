@@ -8,6 +8,7 @@
 #include "models/worker.hpp"
 #include "models/worker_stage.hpp"
 #include "models/scout.hpp"
+#include "models/soldier.hpp"
 
 class Colony {};
 
@@ -131,4 +132,46 @@ TEST(ScoutTest, TransitionsOutOfMinorAfterTwoDaysAndExploresCells) {
     EXPECT_EQ(scout.getAgeHours(), 48);
     EXPECT_FALSE(scout.isMinor());
     EXPECT_TRUE(scout.isAlive());
+}
+
+
+
+
+
+
+class Slaver {};
+
+TEST(SoldierTest, InitializesAsSoldierWithExpectedAttributes) {
+    const Position start{10, 10};
+    const Position center{10, 10};
+    const Soldier soldier(30, start, center, 8760);
+
+    EXPECT_EQ(soldier.getId(), 30);
+    EXPECT_EQ(soldier.getRole(), AntRole::SOLDIER);
+    EXPECT_EQ(soldier.getPosition(), start);
+    EXPECT_EQ(soldier.getAgeHours(), 0);
+    EXPECT_TRUE(soldier.isAlive());
+}
+
+TEST(SoldierTest, StepAdvancesAgeAndStaysWithinValidGrid) {
+    const Position start{10, 10};
+    const Position center{10, 10};
+    Soldier soldier(31, start, center, 8760);
+    Grid grid(21, 21);
+    Colony colony;
+
+    soldier.step(grid, colony);
+    EXPECT_EQ(soldier.getAgeHours(), 1);
+    EXPECT_TRUE(soldier.isAlive());
+    EXPECT_TRUE(grid.isValidPosition(soldier.getPosition()));
+}
+
+TEST(SoldierTest, FightSlaverDoesNotCrashWhenAlive) {
+    const Position start{10, 10};
+    const Position center{10, 10};
+    Soldier soldier(32, start, center, 8760);
+    Slaver enemy;
+
+    EXPECT_NO_THROW(soldier.fightSlaver(enemy));
+    EXPECT_TRUE(soldier.isAlive());
 }
