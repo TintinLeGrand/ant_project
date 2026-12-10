@@ -15,16 +15,21 @@ void ConsoleViewer::render(const Grid& grid, int currentHour) {
 
 #ifdef USE_SFML
 
-SfmlViewer::SfmlViewer(int gridWidth, int gridHeight, int cellSize) : cellSize_(cellSize), window_(sf::VideoMode(static_cast<unsigned int>(gridWidth * cellSize), static_cast<unsigned int>(gridHeight * cellSize)), "Simulation Colonie de Fourmis") { 
+SfmlViewer::SfmlViewer(int gridWidth, int gridHeight, int cellSize)
+    : cellSize_(cellSize),
+      window_(sf::VideoMode({static_cast<unsigned int>(gridWidth * cellSize), static_cast<unsigned int>(gridHeight * cellSize)}), "Simulation Colonie de Fourmis") {
+
     window_.setFramerateLimit(60);
+
+    textures_.emplace(CellType::EMPTY,    sf::Texture("assets/cells/EMPTY.png"));
+    textures_.emplace(CellType::FOOD,     sf::Texture("assets/cells/FOOD.png"));
+    textures_.emplace(CellType::NEST,     sf::Texture("assets/cells/NEST.png"));
+    textures_.emplace(CellType::OBSTACLE, sf::Texture("assets/cells/OBSTACLE.png"));
 }
 
 void SfmlViewer::render(const Grid& grid, int currentHour) {
-    sf::Event event{};
-
-    while (window_.pollEvent(event)) {
-
-        if (event.type == sf::Event::Closed) {
+    while (const auto event = window_.pollEvent()) {
+        if (event->is<sf::Event::Closed>()) {
             window_.close();
         }
     }
@@ -33,14 +38,28 @@ void SfmlViewer::render(const Grid& grid, int currentHour) {
         return;
     }
 
+    window_.setTitle("Simulation Colonie de Fourmis - Heure " + std::to_string(currentHour));
     window_.clear(sf::Color::White);
 
-    // TODO : dessiner cases (obstacles, nourriture, colonie, niveau de phéromones) et la position des fourmis
+    for (int y = 0; y < grid.getHeight(); ++y) {
+        for (int x = 0; x < grid.getWidth(); ++x) {
+            const sf::Texture& tex = textures_.at(grid.getCell(Position(x, y)).getType());
+            sf::Sprite sprite(tex);
 
-    (void)grid;
+            auto texSize = tex.getSize();
+            sprite.setScale({
+                static_cast<float>(cellSize_) / texSize.x,
+                static_cast<float>(cellSize_) / texSize.y
+            });
+            sprite.setPosition({
+                static_cast<float>(x * cellSize_),
+                static_cast<float>(y * cellSize_)
+            });
 
-    (void)currentHour;
-    
+            window_.draw(sprite);
+        }
+    }
+
     window_.display();
 }
 
