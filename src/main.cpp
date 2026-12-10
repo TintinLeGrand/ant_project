@@ -1,24 +1,17 @@
-#include <iostream>
-#include <SFML/Graphics.hpp>
+#include "ui/renderer.hpp"
+#include "../tests/fixtures/example_grid.hpp"
 
 int main()
 {
-    std::cout << "hello world" << std::endl;
-    sf::RenderWindow window(sf::VideoMode({800, 600}), "SFML window");
-    const sf::Font font("resources/EncodeSansExpanded-Regular.ttf");
-    sf::Text text(font, "hello world", 20);
+    Grid grid = makeExampleGrid();
+#ifdef USE_SFML
+    SfmlViewer viewer(grid.getWidth(), grid.getHeight(), 80);
 
-    while (window.isOpen())
+    while (viewer.isOpen())
     {
-        while (const std::optional event = window.pollEvent())
-        {
-            // Close window: exit
-            if (event->is<sf::Event::Closed>())
-                window.close();
-        }
-        window.clear();
-
-        window.draw(text);
-        window.display();
+        viewer.render(grid, 0);
     }
+
+    return 0;
+#endif
 }
