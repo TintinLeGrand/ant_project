@@ -7,6 +7,7 @@
 
 #include "../models/grid.hpp"
 #include "evolution_logger.hpp"
+#include "../models/colony.hpp"
 
 class Colony;
 
@@ -53,6 +54,7 @@ private:
 
     SimulationConfig config_;
     Grid grid_;
+    Colony colony_;
     EvolutionLogger logger_;
     int currentHour_ = 0;
     int nextSlaverHour_ = 0;

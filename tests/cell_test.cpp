@@ -15,12 +15,12 @@ TEST(CellTests, CellWithSpecificConstructorTests)
 {
     const Cell emptyCell(CellType::EMPTY);
     const Cell foodCell(CellType::FOOD);
-    const Cell nestCell(CellType::NEST);
+    const Cell nestCell(CellType::COLONY);
     const Cell obstacleCell(CellType::OBSTACLE);
 
     EXPECT_EQ(emptyCell.getType(), CellType::EMPTY);
     EXPECT_EQ(foodCell.getType(), CellType::FOOD);
-    EXPECT_EQ(nestCell.getType(), CellType::NEST);
+    EXPECT_EQ(nestCell.getType(), CellType::COLONY);
     EXPECT_EQ(obstacleCell.getType(), CellType::OBSTACLE);
 
     for (const Cell *cell : {&emptyCell, &foodCell, &nestCell, &obstacleCell})

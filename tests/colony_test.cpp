@@ -1,72 +1,80 @@
 #include <gtest/gtest.h>
+
+#include "engine/simulation.hpp"
+#include "models/ants/ant_role.hpp"
 #include "models/colony.hpp"
+#include "models/grid.hpp"
 
 TEST(ColonyTests, ColonyConstructorTests)
 {
-    const Colony colony(Position(2, 3), 50.0, 10);
+    const Colony colony(Position(2, 3), 50);
 
     EXPECT_EQ(colony.getCenter(), Position(2, 3));
-    EXPECT_DOUBLE_EQ(colony.getFoodStock(), 50.0);
-    EXPECT_EQ(colony.getSize(), 10);
-    EXPECT_TRUE(colony.getAnts().empty());
+    EXPECT_EQ(colony.getFoodStock(), 50);
+    EXPECT_TRUE(colony.getMembers().empty());
 }
 
-TEST(ColonyTests, ColonyCenterGetterSetterTests)
+TEST(ColonyTests, ColonyDepositAndConsumeFoodTests)
 {
-    Colony colony(Position(0, 0), 0.0, 1);
+    Colony colony(Position(0, 0), 10);
 
-    colony.setCenter(Position(5, 8));
-    EXPECT_EQ(colony.getCenter(), Position(5, 8));
+    colony.depositFood(15);
+    EXPECT_EQ(colony.getFoodStock(), 25);
+
+    EXPECT_TRUE(colony.consumeFood(20));
+    EXPECT_EQ(colony.getFoodStock(), 5);
+
+    EXPECT_FALSE(colony.consumeFood(10));
+    EXPECT_EQ(colony.getFoodStock(), 5);
 }
 
-TEST(ColonyTests, ColonyFoodStockGetterSetterTests)
+TEST(ColonyTests, QueenAliveAndPopulationTracking)
 {
-    Colony colony(Position(0, 0), 0.0, 1);
+    SimulationConfig config;
+    Grid grid(21, 21);
+    Colony colony(Position(10, 10), 10);
+    colony.initialize(grid, config);
 
-    colony.setFoodStock(100.0);
-    EXPECT_DOUBLE_EQ(colony.getFoodStock(), 100.0);
-
-    colony.setFoodStock(0.0);
-    EXPECT_DOUBLE_EQ(colony.getFoodStock(), 0.0);
+    EXPECT_TRUE(colony.isQueenAlive());
+    EXPECT_EQ(colony.getTotalPopulation(), 1u);
+    EXPECT_EQ(colony.getCountByRole(AntRole::QUEEN), 1u);
+    EXPECT_EQ(colony.getCountByRole(AntRole::WORKER), 0u);
+    EXPECT_EQ(colony.getCountByRole(AntRole::SCOUT), 0u);
+    EXPECT_EQ(colony.getCountByRole(AntRole::SOLDIER), 0u);
 }
 
-TEST(ColonyTests, ColonySizeGetterSetterTests)
+TEST(ColonyTests, SpawnAntAddsMemberAndUpdatesRoleCount)
 {
-    Colony colony(Position(0, 0), 0.0, 5);
+    SimulationConfig config;
+    Grid grid(21, 21);
+    Colony colony(Position(10, 10), 10);
+    colony.initialize(grid, config);
 
-    colony.setSize(20);
-    EXPECT_EQ(colony.getSize(), 20);
+    const size_t before = colony.getTotalPopulation();
+    colony.spawnAnt(AntRole::SCOUT, Position(10, 10), 8760, config);
+
+    EXPECT_EQ(colony.getTotalPopulation(), before + 1);
+    EXPECT_EQ(colony.getCountByRole(AntRole::SCOUT), 1u);
 }
 
-TEST(ColonyTests, ColonyAddFoodTests)
+TEST(ColonyTests, SpawnSlaverAndRescueLarvae)
 {
-    Colony colony(Position(0, 0), 10.0, 1);
+    Colony colony(Position(10, 10), 10);
 
-    colony.addFood(15.0);
-    EXPECT_DOUBLE_EQ(colony.getFoodStock(), 25.0);
+    colony.spawnSlaver(Position(0, 0), 8760);
+    EXPECT_EQ(colony.getCountByRole(AntRole::SLAVER), 1u);
 
-    colony.addFood(5.0);
-    EXPECT_DOUBLE_EQ(colony.getFoodStock(), 30.0);
+    colony.rescueLarvae(2);
+    EXPECT_NO_THROW(colony.rescueLarvae(2));
 }
 
-TEST(ColonyTests, ColonyConsumeFoodTests)
+TEST(ColonyTests, StepAllAdvancesColonyWithoutError)
 {
-    Colony colony(Position(0, 0), 50.0, 1);
+    SimulationConfig config;
+    Grid grid(21, 21);
+    Colony colony(Position(10, 10), 10);
+    colony.initialize(grid, config);
 
-    colony.consumeFood(20.0);
-    EXPECT_DOUBLE_EQ(colony.getFoodStock(), 30.0);
-
-    colony.consumeFood(30.0);
-    EXPECT_DOUBLE_EQ(colony.getFoodStock(), 0.0);
-}
-
-TEST(ColonyTests, ColonyExpandTests)
-{
-    Colony colony(Position(0, 0), 0.0, 5);
-
-    colony.expand();
-    EXPECT_EQ(colony.getSize(), 6);
-
-    colony.expand();
-    EXPECT_EQ(colony.getSize(), 7);
+    EXPECT_NO_THROW(colony.stepAll(grid, config, 1));
+    EXPECT_TRUE(colony.isQueenAlive());
 }

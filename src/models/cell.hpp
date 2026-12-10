@@ -5,7 +5,7 @@ enum class CellType
 {
     EMPTY,
     FOOD,
-    NEST,
+    COLONY,
     OBSTACLE
 };
 
@@ -25,6 +25,7 @@ public:
     void diffuse();
 
     CellType getType() const;
+    void setType(CellType newType);
     double getFoodAmount() const;
     void addFoodAmount(double food);
     void removeFoodAmount(double food);
@@ -32,6 +33,8 @@ public:
     void setPheromoneLevel(double pheromone);
     bool isExplored() const;
     void setExplore();
+    void setExplored(bool value);
+    bool isObstacle() const;
 };
 
 #endif

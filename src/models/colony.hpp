@@ -1,40 +1,60 @@
-#ifndef MODELS_COLONY_HPP
-#define MODELS_COLONY_HPP
+#ifndef ANT_PROJECT_MODELS_COLONY_HPP
+#define ANT_PROJECT_MODELS_COLONY_HPP
 
-#include <vector>
+#include <cstddef>
 #include <memory>
+#include <vector>
+
+#include "ants/ant_role.hpp"
 #include "position.hpp"
 
 class Ant;
 class Grid;
+class Queen;
+class Slaver;
+struct SimulationConfig;
 
-class Colony
-{
-private:
-    Position center;
-    double foodStock;
-    int size;
-    std::vector<std::unique_ptr<Ant>> ants;
-
+class Colony {
 public:
-    Colony(const Position& center, double foodStock, int size);
+    Colony(const Position& centerPos, int initialFood);
     ~Colony();
 
-    Position getCenter() const;
-    void setCenter(const Position& center);
-    double getFoodStock() const;
-    void setFoodStock(double foodStock);
-    int getSize() const;
-    void setSize(int size);
+    Colony(const Colony&) = delete;
+    Colony& operator=(const Colony&) = delete;
+    Colony(Colony&&) noexcept = default;
+    Colony& operator=(Colony&&) noexcept = default;
 
-    void addFood(double amount);
-    void consumeFood(double amount);
+    void initialize(Grid& grid, const SimulationConfig& config);
 
-    const std::vector<std::unique_ptr<Ant>>& getAnts() const;
+    const Position& getCenter() const;
+    int getFoodStock() const;
+    void depositFood(int amount);
+    bool consumeFood(int amount);
 
-    void evolve(Grid& grid);
-    void spawnAnt();
-    void expand();
+    void spawnAnt(AntRole role, const Position& pos, int maxAgeHours, const SimulationConfig& config);
+    void spawnSlaver(const Position& corner, int maxAgeHours);
+    void rescueLarvae(int count);
+
+    void updateExpansion(Grid& grid, int expansionThreshold);
+    void stepAll(Grid& grid, const SimulationConfig& config, int currentHour);
+
+    bool isQueenAlive() const;
+    size_t getTotalPopulation() const;
+    size_t getCountByRole(AntRole role) const;
+
+    const std::vector<Position>& getColonyCells() const;
+    const std::vector<std::unique_ptr<Ant>>& getMembers() const;
+    const std::vector<std::unique_ptr<Slaver>>& getIntruders() const;
+
+private:
+    Position center_;
+    int foodStock_ = 0;
+    int pendingLarvaeBonus_ = 0;
+    int nextAntId_ = 1;
+    std::vector<Position> colonyCells_;
+    std::unique_ptr<Queen> queen_;
+    std::vector<std::unique_ptr<Ant>> members_;
+    std::vector<std::unique_ptr<Slaver>> intruders_;
 };
 
 #endif

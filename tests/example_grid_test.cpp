@@ -15,7 +15,7 @@ TEST_F(ExampleGridTest, Dimensions)
 
 TEST_F(ExampleGridTest, NestAt3_3)
 {
-    EXPECT_EQ(grid.getCell(Position(3, 3)).getType(), CellType::NEST);
+    EXPECT_EQ(grid.getCell(Position(3, 3)).getType(), CellType::COLONY);
 }
 
 TEST_F(ExampleGridTest, ObstaclesRow2)

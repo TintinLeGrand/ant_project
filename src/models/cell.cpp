@@ -25,6 +25,11 @@ CellType Cell::getType() const
     return type;
 }
 
+void Cell::setType(CellType newType)
+{
+    type = newType;
+}
+
 double Cell::getFoodAmount() const
 {
     return foodAmount;
@@ -58,4 +63,14 @@ bool Cell::isExplored() const
 void Cell::setExplore()
 {
     explored = true;
+}
+
+void Cell::setExplored(bool value)
+{
+    explored = value;
+}
+
+bool Cell::isObstacle() const
+{
+    return type == CellType::OBSTACLE;
 }

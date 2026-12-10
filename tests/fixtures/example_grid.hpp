@@ -11,7 +11,7 @@ inline Grid makeExampleGrid()
         {CellType::EMPTY, CellType::EMPTY, CellType::EMPTY, CellType::OBSTACLE, CellType::EMPTY, CellType::EMPTY, CellType::FOOD},
         {CellType::OBSTACLE, CellType::OBSTACLE, CellType::EMPTY, CellType::EMPTY, CellType::FOOD, CellType::EMPTY, CellType::EMPTY},
         {CellType::OBSTACLE, CellType::OBSTACLE, CellType::EMPTY, CellType::OBSTACLE, CellType::OBSTACLE, CellType::OBSTACLE, CellType::EMPTY},
-        {CellType::EMPTY, CellType::EMPTY, CellType::EMPTY, CellType::NEST, CellType::EMPTY, CellType::EMPTY, CellType::EMPTY},
+        {CellType::EMPTY, CellType::EMPTY, CellType::EMPTY, CellType::COLONY, CellType::EMPTY, CellType::EMPTY, CellType::EMPTY},
         {CellType::EMPTY, CellType::OBSTACLE, CellType::EMPTY, CellType::OBSTACLE, CellType::EMPTY, CellType::EMPTY, CellType::OBSTACLE},
         {CellType::FOOD, CellType::EMPTY, CellType::EMPTY, CellType::EMPTY, CellType::EMPTY, CellType::EMPTY, CellType::EMPTY},
         {CellType::FOOD, CellType::FOOD, CellType::OBSTACLE, CellType::EMPTY, CellType::FOOD, CellType::EMPTY, CellType::OBSTACLE},
