@@ -7,6 +7,7 @@
 #include "models/queen.hpp"
 #include "models/worker.hpp"
 #include "models/worker_stage.hpp"
+#include "models/scout.hpp"
 
 class Colony {};
 
@@ -95,4 +96,39 @@ TEST(WorkerTest, DropsFoodIfCarryingOnGrid) {
 
     worker.dropFoodIfCarrying(grid);
     EXPECT_FALSE(worker.isCarryingFood());
+}
+
+
+
+
+
+
+TEST(ScoutTest, InitializesAsScoutAndMinorForTwoDays) {
+    const Position start{10, 10};
+    const Position center{10, 10};
+    const Scout scout(20, start, center, 8760);
+
+    EXPECT_EQ(scout.getId(), 20);
+    EXPECT_EQ(scout.getRole(), AntRole::SCOUT);
+    EXPECT_EQ(scout.getPosition(), start);
+    EXPECT_EQ(scout.getAgeHours(), 0);
+    EXPECT_TRUE(scout.isAlive());
+    EXPECT_TRUE(scout.isMinor());
+}
+
+TEST(ScoutTest, TransitionsOutOfMinorAfterTwoDaysAndExploresCells) {
+    const Position start{10, 10};
+    const Position center{10, 10};
+    Scout scout(21, start, center, 8760);
+    Grid grid(21, 21);
+    Colony colony;
+
+    for (int h = 0; h < 2 * 24; ++h) {
+        EXPECT_TRUE(scout.isMinor());
+        scout.step(grid, colony);
+    }
+
+    EXPECT_EQ(scout.getAgeHours(), 48);
+    EXPECT_FALSE(scout.isMinor());
+    EXPECT_TRUE(scout.isAlive());
 }
