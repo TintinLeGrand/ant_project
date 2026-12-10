@@ -22,21 +22,23 @@ class ConsoleViewer : public IViewer {
 
 #ifdef USE_SFML
 #include <SFML/Graphics.hpp>
+#include <map>
 
 class SfmlViewer : public IViewer {
     public:
-        SfmlViewer(int gridWidth, int gridHeight, int cellSize = 4);
+        SfmlViewer(int gridWidth, int gridHeight, int cellSize = 32);
 
         void render(const Grid& grid, int currentHour) override;
 
         bool isOpen() const override {
-            return window_.isOpen(); 
+            return window_.isOpen();
         }
 
     private:
         int cellSize_;
 
         sf::RenderWindow window_;
+        std::map<CellType, sf::Texture> textures_;
 };
 
 #endif
