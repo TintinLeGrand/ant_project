@@ -21,8 +21,7 @@ public:
     Cell();
     explicit Cell(CellType type);
 
-    void evaporate();
-    void diffuse();
+    void evaporate(double rate = 0.05);
 
     CellType getType() const;
     void setType(CellType newType);
@@ -30,7 +29,7 @@ public:
     void addFoodAmount(double food);
     void removeFoodAmount(double food);
     double getPheromoneLevel() const;
-    void setPheromoneLevel(double pheromone);
+    void setPheromoneLevel(double pheromone, double saturation = 1000.0);
     bool isExplored() const;
     void setExplore();
     void setExplored(bool value);
