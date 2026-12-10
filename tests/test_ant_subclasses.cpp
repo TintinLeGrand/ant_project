@@ -9,6 +9,7 @@
 #include "models/worker_stage.hpp"
 #include "models/scout.hpp"
 #include "models/soldier.hpp"
+#include "models/slaver.hpp"
 
 class Colony {};
 
@@ -139,7 +140,6 @@ TEST(ScoutTest, TransitionsOutOfMinorAfterTwoDaysAndExploresCells) {
 
 
 
-class Slaver {};
 
 TEST(SoldierTest, InitializesAsSoldierWithExpectedAttributes) {
     const Position start{10, 10};
@@ -169,9 +169,54 @@ TEST(SoldierTest, StepAdvancesAgeAndStaysWithinValidGrid) {
 TEST(SoldierTest, FightSlaverDoesNotCrashWhenAlive) {
     const Position start{10, 10};
     const Position center{10, 10};
+    const Position corner{0, 0};
     Soldier soldier(32, start, center, 8760);
-    Slaver enemy;
+    Slaver enemy(1, corner, center, 8760);
 
     EXPECT_NO_THROW(soldier.fightSlaver(enemy));
     EXPECT_TRUE(soldier.isAlive());
+}
+
+
+
+
+
+
+TEST(SlaverTest, InitializesAsSlaverAtEntryCornerWithoutLarvae) {
+    const Position corner{0, 0};
+    const Position colonyCenter{105, 100};
+    const Slaver slaver(40, corner, colonyCenter, 8760);
+
+    EXPECT_EQ(slaver.getId(), 40);
+    EXPECT_EQ(slaver.getRole(), AntRole::SLAVER);
+    EXPECT_EQ(slaver.getPosition(), corner);
+    EXPECT_EQ(slaver.getAgeHours(), 0);
+    EXPECT_TRUE(slaver.isAlive());
+    EXPECT_EQ(slaver.getStolenLarvae(), 0);
+    EXPECT_FALSE(slaver.isReturning());
+}
+
+TEST(SlaverTest, CapturesLarvaeAndSwitchesToReturningMode) {
+    const Position corner{0, 0};
+    const Position colonyCenter{10, 10};
+    Slaver slaver(41, corner, colonyCenter, 8760);
+
+    slaver.captureLarvae(2);
+    EXPECT_EQ(slaver.getStolenLarvae(), 2);
+    EXPECT_TRUE(slaver.isReturning());
+}
+
+TEST(SlaverTest, DiesAfterTenDaysWithoutFood) {
+    const Position corner{0, 0};
+    const Position colonyCenter{20, 20};
+    Slaver slaver(42, corner, colonyCenter, 8760);
+    Grid grid(31, 31);
+    Colony colony;
+
+    for (int h = 0; h < 10 * 24; ++h) {
+        EXPECT_TRUE(slaver.isAlive());
+        slaver.step(grid, colony);
+    }
+
+    EXPECT_FALSE(slaver.isAlive());
 }
