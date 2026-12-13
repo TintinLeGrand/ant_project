@@ -168,7 +168,7 @@ int Grid::getCellCapacity(const Position& pos) const
     {
     case CellType::OBSTACLE:
         return 0;
-    case CellType::NEST:
+    case CellType::COLONY:
         return maxColonyCellCapacity;
     default:
         return maxCellCapacity;

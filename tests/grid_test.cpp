@@ -77,11 +77,11 @@ TEST(GridTests, CapacitiesUseTheConfiguredLimits)
     config.maxCellCapacity = 3;
     config.maxColonyCellCapacity = 7;
     Grid grid(3, 3, config);
-    for (CellType type : {CellType::EMPTY, CellType::FOOD, CellType::NEST, CellType::OBSTACLE})
+    for (CellType type : {CellType::EMPTY, CellType::FOOD, CellType::COLONY, CellType::OBSTACLE})
     {
         const Position pos(1, 1);
         grid.setCell(pos, Cell(type));
-        const int expected = type == CellType::OBSTACLE ? 0 : (type == CellType::NEST ? 7 : 3);
+        const int expected = type == CellType::OBSTACLE ? 0 : (type == CellType::COLONY ? 7 : 3);
         EXPECT_EQ(grid.getCellCapacity(pos), expected);
         EXPECT_TRUE(grid.canOccupy(pos, expected));
         EXPECT_FALSE(grid.canOccupy(pos, expected + 1));

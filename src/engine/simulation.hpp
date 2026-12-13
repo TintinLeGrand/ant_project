@@ -8,7 +8,6 @@
 #include "../models/grid.hpp"
 #include "../models/colony.hpp"
 #include "evolution_logger.hpp"
-#include "../models/colony.hpp"
 
 class IViewer {
 public:
