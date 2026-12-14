@@ -1,17 +1,26 @@
 #include "ui/renderer.hpp"
-#include "../tests/fixtures/example_grid.hpp"
+
+#include <exception>
+#include <iostream>
 
 int main()
 {
-    Grid grid = makeExampleGrid();
+    try {
+        const SimulationConfig config;
+        Simulator simulator(config);
+        const Grid& grid = simulator.getGrid();
 #ifdef USE_SFML
-    SfmlViewer viewer(grid.getWidth(), grid.getHeight(), 80);
-
-    while (viewer.isOpen())
-    {
-        viewer.render(grid, 0);
-    }
-
-    return 0;
+        SfmlViewer viewer(grid.getWidth(), grid.getHeight());
+        while (viewer.isOpen()) {
+            viewer.render(grid, simulator.getCurrentHour());
+        }
+#else
+        ConsoleViewer viewer;
+        viewer.render(grid, simulator.getCurrentHour());
 #endif
+        return 0;
+    } catch (const std::exception& error) {
+        std::cerr << "Initialisation impossible : " << error.what() << '\n';
+        return 1;
+    }
 }
