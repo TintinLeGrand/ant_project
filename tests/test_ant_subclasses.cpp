@@ -1,17 +1,16 @@
 #include <gtest/gtest.h>
 
 #include "models/ants/ant_role.hpp"
-#include "models/cell.hpp"
-#include "models/grid.hpp"
-#include "models/position.hpp"
 #include "models/ants/queen.hpp"
+#include "models/ants/scout.hpp"
+#include "models/ants/slaver.hpp"
+#include "models/ants/soldier.hpp"
 #include "models/ants/worker.hpp"
 #include "models/ants/worker_stage.hpp"
-#include "models/ants/scout.hpp"
-#include "models/ants/soldier.hpp"
-#include "models/ants/slaver.hpp"
-
-class Colony {};
+#include "models/cell.hpp"
+#include "models/colony.hpp"
+#include "models/grid.hpp"
+#include "models/position.hpp"
 
 TEST(QueenTest, InitializesAsQueenAtCenterAndAlive) {
     const Position center{105, 100};
@@ -42,7 +41,7 @@ TEST(QueenTest, StepAdvancesAgeAndDiesAtMaxAge) {
     const Position center{10, 10};
     Queen queen(1, center, 2);
     Grid grid(21, 21);
-    Colony colony;
+    Colony colony(center, 2);
 
     queen.step(grid, colony);
     EXPECT_EQ(queen.getAgeHours(), 1);
@@ -52,10 +51,6 @@ TEST(QueenTest, StepAdvancesAgeAndDiesAtMaxAge) {
     EXPECT_EQ(queen.getAgeHours(), 2);
     EXPECT_FALSE(queen.isAlive());
 }
-
-
-
-
 
 TEST(WorkerTest, InitializesAsWorkerWithStageAndReserve) {
     const Position start{105, 100};
@@ -77,7 +72,7 @@ TEST(WorkerTest, TransitionsFromMinorToMajorAfterFifteenDays) {
     const Position center{105, 100};
     Worker worker(11, start, center, 8760, 500.0);
     Grid grid(21, 21);
-    Colony colony;
+    Colony colony(center, 2);
 
     for (int h = 0; h < 15 * 24; ++h) {
         EXPECT_TRUE(worker.isMinor());
@@ -100,10 +95,57 @@ TEST(WorkerTest, DropsFoodIfCarryingOnGrid) {
     EXPECT_FALSE(worker.isCarryingFood());
 }
 
+TEST(WorkerTest, MajorWorkerPicksUpFoodAndSwitchesToReturningHome)
+{
+    Grid grid(5, 5);
+    Colony colony(Position(2, 2), 2);
+    grid.getCell(Position(2, 2)).setType(CellType::COLONY);
+    grid.getCell(Position(2, 2)).setExplored(true);
 
+    grid.getCell(Position(3, 2)).setType(CellType::FOOD);
+    grid.getCell(Position(3, 2)).addFoodAmount(5.0);
+    grid.getCell(Position(3, 2)).setExplored(true);
 
+    const int majorAgeHours = 15 * 24;
+    Worker worker(1, Position(2, 2), Position(2, 2), 8760, 500.0);
+    for (int h = 0; h < majorAgeHours; ++h) {
+        worker.advanceAge();
+    }
+    worker.setPosition(Position(3, 2));
 
+    worker.step(grid, colony);
 
+    EXPECT_TRUE(worker.isCarryingFood());
+    EXPECT_LT(grid.getCell(Position(3, 2)).getFoodAmount(), 5.0);
+}
+
+TEST(WorkerTest, ReturningWorkerDepositsFoodAtColonyAndRefillsReserve)
+{
+    Grid grid(5, 5);
+    Colony colony(Position(2, 2), 2);
+    grid.getCell(Position(2, 2)).setType(CellType::COLONY);
+    grid.getCell(Position(2, 2)).setExplored(true);
+
+    grid.getCell(Position(3, 2)).setType(CellType::FOOD);
+    grid.getCell(Position(3, 2)).addFoodAmount(3.0);
+    grid.getCell(Position(3, 2)).setExplored(true);
+
+    const int majorAgeHours = 15 * 24;
+    Worker worker(1, Position(3, 2), Position(2, 2), 8760, 500.0);
+    for (int h = 0; h < majorAgeHours; ++h) {
+        worker.advanceAge();
+    }
+
+    // 1er step : ramasse la nourriture sur (3, 2) et passe en retour
+    worker.step(grid, colony);
+    EXPECT_TRUE(worker.isCarryingFood());
+
+    // 2e step : avance vers le centre (2, 2) et dépose la nourriture
+    worker.step(grid, colony);
+    EXPECT_EQ(worker.getPosition(), Position(2, 2));
+    EXPECT_FALSE(worker.isCarryingFood());
+    EXPECT_EQ(colony.getFoodStock(), 3);
+}
 
 TEST(ScoutTest, InitializesAsScoutAndMinorForTwoDays) {
     const Position start{10, 10};
@@ -123,7 +165,7 @@ TEST(ScoutTest, TransitionsOutOfMinorAfterTwoDaysAndExploresCells) {
     const Position center{10, 10};
     Scout scout(21, start, center, 8760);
     Grid grid(21, 21);
-    Colony colony;
+    Colony colony(center, 2);
 
     for (int h = 0; h < 2 * 24; ++h) {
         EXPECT_TRUE(scout.isMinor());
@@ -134,12 +176,6 @@ TEST(ScoutTest, TransitionsOutOfMinorAfterTwoDaysAndExploresCells) {
     EXPECT_FALSE(scout.isMinor());
     EXPECT_TRUE(scout.isAlive());
 }
-
-
-
-
-
-
 
 TEST(SoldierTest, InitializesAsSoldierWithExpectedAttributes) {
     const Position start{10, 10};
@@ -158,7 +194,7 @@ TEST(SoldierTest, StepAdvancesAgeAndStaysWithinValidGrid) {
     const Position center{10, 10};
     Soldier soldier(31, start, center, 8760);
     Grid grid(21, 21);
-    Colony colony;
+    Colony colony(center, 2);
 
     soldier.step(grid, colony);
     EXPECT_EQ(soldier.getAgeHours(), 1);
@@ -176,11 +212,6 @@ TEST(SoldierTest, FightSlaverDoesNotCrashWhenAlive) {
     EXPECT_NO_THROW(soldier.fightSlaver(enemy));
     EXPECT_TRUE(soldier.isAlive());
 }
-
-
-
-
-
 
 TEST(SlaverTest, InitializesAsSlaverAtEntryCornerWithoutLarvae) {
     const Position corner{0, 0};
@@ -211,7 +242,7 @@ TEST(SlaverTest, DiesAfterTenDaysWithoutFood) {
     const Position colonyCenter{20, 20};
     Slaver slaver(42, corner, colonyCenter, 8760);
     Grid grid(31, 31);
-    Colony colony;
+    Colony colony(colonyCenter, 2);
 
     for (int h = 0; h < 10 * 24; ++h) {
         EXPECT_TRUE(slaver.isAlive());

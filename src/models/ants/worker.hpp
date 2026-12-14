@@ -3,8 +3,10 @@
 
 #include "models/ants/ant.hpp"
 #include "models/ants/ant_role.hpp"
-#include "models/position.hpp"
 #include "models/ants/worker_stage.hpp"
+#include "models/position.hpp"
+
+class Cell;
 
 class Worker : public Ant {
 public:
@@ -29,10 +31,16 @@ protected:
            double reserve);
 
 private:
+    void stepSearching(Grid& grid);
+    void stepReturning(Grid& grid, Colony& colony);
+    void depositTrailPheromone(Cell& cell, int stepIndex);
+
     bool carryingFood = false;
     bool returningHome = false;
     double pheromoneReserve = 0.0;
+    double initialReserve = 500.0;
     Position lastDirection{0, 0};
+    int returnSteps = 0;
 };
 
 #endif
