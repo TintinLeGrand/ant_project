@@ -1,5 +1,189 @@
 #include <gtest/gtest.h>
 #include "models/grid.hpp"
+#include <climits>
+#include <set>
+#include <stdexcept>
+#include <utility>
+
+TEST(GridTests, RejectsInvalidDimensionsBeforeAllocation)
+{
+    for (int invalid : {-3, -2, 0, 2})
+    {
+        EXPECT_THROW(Grid(invalid, 3), std::invalid_argument);
+        EXPECT_THROW(Grid(3, invalid), std::invalid_argument);
+    }
+    EXPECT_THROW(Grid(INT_MAX, 2), std::invalid_argument);
+    EXPECT_THROW(Grid(2, INT_MAX), std::invalid_argument);
+}
+
+TEST(GridTests, InvalidResizingPreservesDimensionsAndCells)
+{
+    Grid grid(3, 3);
+    Cell food(CellType::FOOD);
+    food.addFoodAmount(42.0);
+    food.setPheromoneLevel(7.0);
+    food.setExplore();
+    grid.setCell(Position(2, 2), food);
+
+    for (int invalid : {-3, -2, 0, 2})
+    {
+        EXPECT_THROW(grid.setWidth(invalid), std::invalid_argument);
+        EXPECT_THROW(grid.setHeight(invalid), std::invalid_argument);
+        EXPECT_EQ(grid.getWidth(), 3);
+        EXPECT_EQ(grid.getHeight(), 3);
+        const Cell& retained = grid.getCell(Position(2, 2));
+        EXPECT_EQ(retained.getType(), CellType::FOOD);
+        EXPECT_DOUBLE_EQ(retained.getFoodAmount(), 42.0);
+        EXPECT_DOUBLE_EQ(retained.getPheromoneLevel(), 7.0);
+        EXPECT_TRUE(retained.isExplored());
+    }
+
+    grid.setWidth(5);
+    grid.setHeight(5);
+    EXPECT_DOUBLE_EQ(grid.getCell(Position(2, 2)).getFoodAmount(), 42.0);
+    EXPECT_EQ(grid.getCell(Position(4, 4)).getType(), CellType::EMPTY);
+    grid.setWidth(1);
+    grid.setHeight(1);
+    EXPECT_EQ(grid.getWidth(), 1);
+    EXPECT_EQ(grid.getHeight(), 1);
+    EXPECT_THROW(grid.getCell(Position(2, 2)), std::out_of_range);
+}
+
+TEST(GridTests, NeighborsAreExactlyTheBoundedFourNeighborhood)
+{
+    const Grid grid(3, 3);
+    for (int y = 0; y < 3; ++y)
+        for (int x = 0; x < 3; ++x)
+        {
+            std::set<std::pair<int, int>> expected;
+            if (x > 0) expected.emplace(x - 1, y);
+            if (x < 2) expected.emplace(x + 1, y);
+            if (y > 0) expected.emplace(x, y - 1);
+            if (y < 2) expected.emplace(x, y + 1);
+            const auto neighbors = grid.getNeighbors(Position(x, y));
+            std::set<std::pair<int, int>> actual;
+            for (const Position& neighbor : neighbors)
+                actual.emplace(neighbor.getX(), neighbor.getY());
+            EXPECT_EQ(actual, expected);
+            EXPECT_EQ(neighbors.size(), expected.size());
+        }
+    EXPECT_EQ(Grid(1, 1).getNeighbors(Position(0, 0)).size(), 0u);
+    EXPECT_EQ(grid.getNeighbors(Position(-1, 0)).size(), 0u);
+}
+
+TEST(GridTests, CapacitiesUseTheConfiguredLimits)
+{
+    SimulationConfig config;
+    config.maxCellCapacity = 3;
+    config.maxColonyCellCapacity = 7;
+    Grid grid(3, 3, config);
+    for (CellType type : {CellType::EMPTY, CellType::FOOD, CellType::COLONY, CellType::OBSTACLE})
+    {
+        const Position pos(1, 1);
+        grid.setCell(pos, Cell(type));
+        const int expected = type == CellType::OBSTACLE ? 0 : (type == CellType::COLONY ? 7 : 3);
+        EXPECT_EQ(grid.getCellCapacity(pos), expected);
+        EXPECT_TRUE(grid.canOccupy(pos, expected));
+        EXPECT_FALSE(grid.canOccupy(pos, expected + 1));
+        EXPECT_FALSE(grid.canOccupy(pos, -1));
+        if (expected > 0)
+            EXPECT_TRUE(grid.canOccupy(pos, expected - 1));
+    }
+}
+
+TEST(GridTests, DiffusionExcludesObstaclesAndRedistributesTheirShare)
+{
+    SimulationConfig config;
+    config.evaporationRate = 0.2;
+    config.diffusionRate = 0.5;
+    Grid grid(3, 3, config);
+    for (const Position& pos : {Position(0, 1), Position(1, 0)})
+    {
+        Cell obstacle(CellType::OBSTACLE);
+        obstacle.setPheromoneLevel(50.0);
+        grid.setCell(pos, obstacle);
+    }
+    grid.getCell(Position(1, 1)).setPheromoneLevel(100.0);
+    grid.updatePheromones();
+
+    EXPECT_DOUBLE_EQ(grid.getCell(Position(1, 1)).getPheromoneLevel(), 40.0);
+    EXPECT_DOUBLE_EQ(grid.getCell(Position(2, 1)).getPheromoneLevel(), 20.0);
+    EXPECT_DOUBLE_EQ(grid.getCell(Position(1, 2)).getPheromoneLevel(), 20.0);
+    EXPECT_DOUBLE_EQ(grid.getCell(Position(0, 1)).getPheromoneLevel(), 0.0);
+    EXPECT_DOUBLE_EQ(grid.getCell(Position(1, 0)).getPheromoneLevel(), 0.0);
+    EXPECT_DOUBLE_EQ(grid.getCell(Position(0, 0)).getPheromoneLevel(), 0.0);
+
+    Grid isolated(1, 1, config);
+    isolated.getCell(Position(0, 0)).setPheromoneLevel(100.0);
+    isolated.updatePheromones();
+    EXPECT_DOUBLE_EQ(isolated.getCell(Position(0, 0)).getPheromoneLevel(), 80.0);
+
+    grid.setCell(Position(2, 1), Cell(CellType::OBSTACLE));
+    grid.setCell(Position(1, 2), Cell(CellType::OBSTACLE));
+    grid.updatePheromones();
+    EXPECT_DOUBLE_EQ(grid.getCell(Position(1, 1)).getPheromoneLevel(), 32.0);
+}
+
+TEST(GridTests, DiffusionSaturatesAfterSummingAllContributions)
+{
+    SimulationConfig config;
+    config.pheromoneSaturation = 100.0;
+    config.evaporationRate = 0.0;
+    config.diffusionRate = 1.0;
+    Grid grid(3, 1, config);
+    for (int x = 0; x < 3; ++x)
+        grid.getCell(Position(x, 0)).setPheromoneLevel(80.0, config.pheromoneSaturation);
+    grid.updatePheromones();
+    EXPECT_DOUBLE_EQ(grid.getCell(Position(0, 0)).getPheromoneLevel(), 40.0);
+    EXPECT_DOUBLE_EQ(grid.getCell(Position(1, 0)).getPheromoneLevel(), 100.0);
+    EXPECT_DOUBLE_EQ(grid.getCell(Position(2, 0)).getPheromoneLevel(), 40.0);
+
+    grid.setWidth(5);
+    grid.setHeight(3);
+    grid.updatePheromones();
+    EXPECT_DOUBLE_EQ(grid.getCell(Position(4, 2)).getPheromoneLevel(), 0.0);
+    grid.setWidth(1);
+    grid.setHeight(1);
+    const double retained = grid.getCell(Position(0, 0)).getPheromoneLevel();
+    grid.updatePheromones();
+    EXPECT_DOUBLE_EQ(grid.getCell(Position(0, 0)).getPheromoneLevel(), retained);
+}
+
+TEST(GridTests, DisabledDiffusionStillEvaporatesAndSaturates)
+{
+    SimulationConfig config;
+    config.pheromoneSaturation = 50.0;
+    config.evaporationRate = 0.2;
+    config.diffusionRate = 0.0;
+    Grid grid(3, 1, config);
+    grid.getCell(Position(0, 0)).setPheromoneLevel(100.0);
+    Cell obstacle(CellType::OBSTACLE);
+    obstacle.setPheromoneLevel(10.0);
+    grid.setCell(Position(2, 0), obstacle);
+    grid.updatePheromones();
+    EXPECT_DOUBLE_EQ(grid.getCell(Position(0, 0)).getPheromoneLevel(), 50.0);
+    EXPECT_DOUBLE_EQ(grid.getCell(Position(1, 0)).getPheromoneLevel(), 0.0);
+    EXPECT_DOUBLE_EQ(grid.getCell(Position(2, 0)).getPheromoneLevel(), 0.0);
+}
+
+TEST(GridTests, InvalidCapacityAndPheromoneParametersAreRejected)
+{
+    SimulationConfig config;
+    config.maxCellCapacity = 0;
+    EXPECT_THROW(Grid(3, 3, config), std::invalid_argument);
+    config.maxCellCapacity = 12;
+    config.maxColonyCellCapacity = -1;
+    EXPECT_THROW(Grid(3, 3, config), std::invalid_argument);
+    config.maxColonyCellCapacity = 100;
+    config.pheromoneSaturation = 0;
+    EXPECT_THROW(Grid(3, 3, config), std::invalid_argument);
+    config.pheromoneSaturation = 1000;
+    config.evaporationRate = -0.1;
+    EXPECT_THROW(Grid(3, 3, config), std::invalid_argument);
+    config.evaporationRate = 0.05;
+    config.diffusionRate = 1.1;
+    EXPECT_THROW(Grid(3, 3, config), std::invalid_argument);
+}
 
 TEST(GridTests, GridConstructorTests)
 {
@@ -11,10 +195,10 @@ TEST(GridTests, GridConstructorTests)
 
 TEST(GridTests, GridGetterSetterTests)
 {
-    Grid grid(4, 4);
+    Grid grid(3, 3);
 
-    grid.setWidth(10);
-    EXPECT_EQ(grid.getWidth(), 10);
+    grid.setWidth(9);
+    EXPECT_EQ(grid.getWidth(), 9);
 
     grid.setHeight(7);
     EXPECT_EQ(grid.getHeight(), 7);
@@ -46,13 +230,13 @@ TEST(GridTests, GridSetCellTests)
 
 TEST(GridTests, GridIsValidPositionTests)
 {
-    const Grid grid(4, 3);
+    const Grid grid(5, 3);
 
     EXPECT_TRUE(grid.isValidPosition(Position(0, 0)));
-    EXPECT_TRUE(grid.isValidPosition(Position(3, 2)));
+    EXPECT_TRUE(grid.isValidPosition(Position(4, 2)));
     EXPECT_TRUE(grid.isValidPosition(Position(2, 1)));
 
-    EXPECT_FALSE(grid.isValidPosition(Position(4, 0)));
+    EXPECT_FALSE(grid.isValidPosition(Position(5, 0)));
     EXPECT_FALSE(grid.isValidPosition(Position(0, 3)));
     EXPECT_FALSE(grid.isValidPosition(Position(-1, 0)));
     EXPECT_FALSE(grid.isValidPosition(Position(0, -1)));
@@ -69,15 +253,21 @@ TEST(GridTests, GridOutOfBoundsThrowsTests)
 
 TEST(GridTests, GridUpdatePheromonesTests)
 {
-    Grid grid(3, 3);
+    SimulationConfig config;
+    config.evaporationRate = 0.2;
+    config.diffusionRate = 0.5;
+    Grid grid(3, 3, config);
+    grid.getCell(Position(1, 1)).setPheromoneLevel(100.0);
 
-    for (int y = 0; y < grid.getHeight(); ++y)
-        for (int x = 0; x < grid.getWidth(); ++x)
-            grid.getCell(Position(x, y)).setPheromoneLevel(5.0);
+    grid.updatePheromones();
 
-    EXPECT_NO_THROW(grid.updatePheromones());
+    EXPECT_DOUBLE_EQ(grid.getCell(Position(1, 1)).getPheromoneLevel(), 40.0);
+    for (const Position& neighbor : grid.getNeighbors(Position(1, 1)))
+        EXPECT_DOUBLE_EQ(grid.getCell(neighbor).getPheromoneLevel(), 10.0);
+    for (const Position& corner : {Position(0, 0), Position(2, 0), Position(0, 2), Position(2, 2)})
+        EXPECT_DOUBLE_EQ(grid.getCell(corner).getPheromoneLevel(), 0.0);
 
-    for (int y = 0; y < grid.getHeight(); ++y)
-        for (int x = 0; x < grid.getWidth(); ++x)
-            EXPECT_GE(grid.getCell(Position(x, y)).getPheromoneLevel(), 0.0);
+    grid.updatePheromones();
+    EXPECT_NEAR(grid.getCell(Position(1, 1)).getPheromoneLevel(), 64.0 / 3.0, 1e-12);
+    EXPECT_NEAR(grid.getCell(Position(0, 0)).getPheromoneLevel(), 8.0 / 3.0, 1e-12);
 }

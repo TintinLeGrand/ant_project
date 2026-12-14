@@ -2,8 +2,10 @@
 
 #include <algorithm>
 #include <random>
+#include <stdexcept>
+#include <utility>
 
-#include "../engine/simulation.hpp"
+#include "../config.hpp"
 #include "ants/ant.hpp"
 #include "ants/queen.hpp"
 #include "ants/scout.hpp"
@@ -105,45 +107,65 @@ void Colony::rescueLarvae(int count) {
 
 void Colony::updateExpansion(Grid& grid, int expansionThreshold) {
     if (expansionThreshold <= 0) {
+        throw std::invalid_argument("Colony expansion threshold must be positive");
+    }
+    if (!grid.isValidPosition(center_) || grid.getCell(center_).getType() != CellType::COLONY) {
+        throw std::invalid_argument("Colony center must belong to an existing nest");
+    }
+
+    const size_t population = getTotalPopulation();
+    const size_t required = std::max(size_t{1}, population / expansionThreshold +
+                                              (population % expansionThreshold != 0));
+    if (required <= colonyCells_.size()) {
         return;
     }
 
-    const size_t targetCells = 1 + (getTotalPopulation() / static_cast<size_t>(expansionThreshold));
-    const Position dirs[4] = {
-        Position(1, 0),
-        Position(-1, 0),
-        Position(0, 1),
-        Position(0, -1)
+    const auto width = static_cast<size_t>(grid.getWidth());
+    std::vector<unsigned char> visited(width * grid.getHeight(), 0);
+    const auto indexOf = [width](const Position& pos) {
+        return static_cast<size_t>(pos.getY()) * width + pos.getX();
     };
+    std::vector<Position> frontier{center_};
+    visited[indexOf(center_)] = 1;
 
-    while (colonyCells_.size() < targetCells) {
-        bool expandedOne = false;
-
-        for (const Position& cellPos : colonyCells_) {
-            for (const Position& d : dirs) {
-                const Position candidate(cellPos.getX() + d.getX(), cellPos.getY() + d.getY());
-                if (!grid.isValidPosition(candidate)) {
-                    continue;
-                }
-                Cell& cell = grid.getCell(candidate);
-                if (cell.isObstacle() || cell.getType() == CellType::COLONY) {
-                    continue;
-                }
-                cell.setType(CellType::COLONY);
-                cell.setExplored(true);
-                colonyCells_.push_back(candidate);
-                expandedOne = true;
-                break;
+    // Collect the whole existing nest before selecting any new cells.
+    for (size_t i = 0; i < frontier.size(); ++i) {
+        for (const Position& neighbor : grid.getNeighbors(frontier[i])) {
+            if (!visited[indexOf(neighbor)] && grid.getCell(neighbor).getType() == CellType::COLONY) {
+                visited[indexOf(neighbor)] = 1;
+                frontier.push_back(neighbor);
             }
-            if (expandedOne) {
-                break;
-            }
-        }
-
-        if (!expandedOne) {
-            break;
         }
     }
+
+    const size_t existing = frontier.size();
+    const size_t target = std::max(existing, required);
+    for (size_t i = 0; i < frontier.size() && frontier.size() < target; ++i) {
+        for (const Position& neighbor : grid.getNeighbors(frontier[i])) {
+            if (visited[indexOf(neighbor)]) {
+                continue;
+            }
+            visited[indexOf(neighbor)] = 1;
+            if (grid.getCell(neighbor).getType() != CellType::EMPTY) {
+                continue;
+            }
+            frontier.push_back(neighbor);
+            if (frontier.size() == target) {
+                break;
+            }
+        }
+    }
+
+    if (frontier.size() < target) {
+        throw std::runtime_error("Insufficient empty space to expand the colony");
+    }
+
+    for (size_t i = existing; i < frontier.size(); ++i) {
+        Cell& cell = grid.getCell(frontier[i]);
+        cell.setType(CellType::COLONY);
+        cell.setExplored(true);
+    }
+    colonyCells_ = std::move(frontier);
 }
 
 void Colony::stepAll(Grid& grid, const SimulationConfig& config, int currentHour) {
@@ -213,7 +235,8 @@ bool Colony::isQueenAlive() const {
 }
 
 size_t Colony::getTotalPopulation() const {
-    return (isQueenAlive() ? 1u : 0u) + members_.size();
+    return (isQueenAlive() ? 1u : 0u) + std::count_if(members_.begin(), members_.end(),
+        [](const std::unique_ptr<Ant>& ant) { return ant->isAlive(); });
 }
 
 size_t Colony::getCountByRole(AntRole role) const {

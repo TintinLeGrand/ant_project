@@ -4,6 +4,8 @@
 #include "models/ants/ant_role.hpp"
 #include "models/colony.hpp"
 #include "models/grid.hpp"
+#include "models/ants/ant.hpp"
+#include <stdexcept>
 
 TEST(ColonyTests, ColonyConstructorTests)
 {
@@ -75,6 +77,134 @@ TEST(ColonyTests, StepAllAdvancesColonyWithoutError)
     Colony colony(Position(10, 10), 10);
     colony.initialize(grid, config);
 
-    EXPECT_NO_THROW(colony.stepAll(grid, config, 1));
+    colony.stepAll(grid, config, 1);
     EXPECT_TRUE(colony.isQueenAlive());
+    EXPECT_EQ(colony.getTotalPopulation(), 1u);
+}
+
+TEST(ColonyTests, ExpansionFailureIsAtomicAndDoesNotReplaceFoodOrObstacles)
+{
+    const Position center(1, 1);
+    Grid grid(3, 3);
+    for (int y = 0; y < 3; ++y)
+        for (int x = 0; x < 3; ++x)
+            grid.setCell(Position(x, y), Cell(CellType::OBSTACLE));
+    grid.setCell(center, Cell(CellType::COLONY));
+    Cell empty;
+    empty.setPheromoneLevel(13.0);
+    empty.setExplore();
+    grid.setCell(Position(0, 1), empty);
+    Cell food(CellType::FOOD);
+    food.addFoodAmount(42.0);
+    grid.setCell(Position(2, 1), food);
+    SimulationConfig config;
+    Colony colony(center, 7);
+    for (int id = 0; id < 201; ++id)
+        colony.spawnAnt(AntRole::WORKER, center, 10, config);
+
+    EXPECT_THROW(colony.updateExpansion(grid, 100), std::runtime_error);
+    EXPECT_EQ(colony.getColonyCells().size(), 1u);
+    EXPECT_EQ(colony.getTotalPopulation(), 201u);
+    EXPECT_DOUBLE_EQ(colony.getFoodStock(), 7.0);
+    EXPECT_EQ(grid.getCell(center).getType(), CellType::COLONY);
+    EXPECT_EQ(grid.getCell(Position(0, 1)).getType(), CellType::EMPTY);
+    EXPECT_DOUBLE_EQ(grid.getCell(Position(0, 1)).getPheromoneLevel(), 13.0);
+    EXPECT_TRUE(grid.getCell(Position(0, 1)).isExplored());
+    EXPECT_EQ(grid.getCell(Position(2, 1)).getType(), CellType::FOOD);
+    EXPECT_DOUBLE_EQ(grid.getCell(Position(2, 1)).getFoodAmount(), 42.0);
+    for (int x = 0; x < 3; ++x)
+    {
+        EXPECT_EQ(grid.getCell(Position(x, 0)).getType(), CellType::OBSTACLE);
+        EXPECT_EQ(grid.getCell(Position(x, 2)).getType(), CellType::OBSTACLE);
+    }
+
+    colony.updateExpansion(grid, 200);
+    EXPECT_EQ(colony.getColonyCells().size(), 2u);
+    EXPECT_EQ(grid.getCell(Position(0, 1)).getType(), CellType::COLONY);
+    EXPECT_DOUBLE_EQ(grid.getCell(Position(2, 1)).getFoodAmount(), 42.0);
+}
+
+TEST(ColonyTests, ExpansionStartsFromAllExistingNestCells)
+{
+    Grid grid(5, 1);
+    grid.setCell(Position(0, 0), Cell(CellType::COLONY));
+    grid.setCell(Position(1, 0), Cell(CellType::COLONY));
+    SimulationConfig config;
+    Colony colony(Position(0, 0), 0);
+    for (int id = 0; id < 4; ++id)
+        colony.spawnAnt(AntRole::WORKER, colony.getCenter(), 10, config);
+    colony.updateExpansion(grid, 1);
+    EXPECT_EQ(colony.getColonyCells().size(), 4u);
+    for (int x = 0; x < 4; ++x)
+        EXPECT_EQ(grid.getCell(Position(x, 0)).getType(), CellType::COLONY);
+    EXPECT_EQ(grid.getCell(Position(4, 0)).getType(), CellType::EMPTY);
+}
+
+TEST(ColonyTests, InvalidExpansionThresholdDoesNotChangeNest)
+{
+    Grid grid(3, 3);
+    const Position center(1, 1);
+    grid.setCell(center, Cell(CellType::COLONY));
+    Colony colony(center, 0);
+    EXPECT_THROW(colony.updateExpansion(grid, 0), std::invalid_argument);
+    EXPECT_THROW(colony.updateExpansion(grid, -1), std::invalid_argument);
+    EXPECT_EQ(colony.getColonyCells().size(), 1u);
+    EXPECT_EQ(grid.getCell(center).getType(), CellType::COLONY);
+}
+
+TEST(ColonyTests, QueenAgesAtTheNestAndOnlyLivingAntsCount)
+{
+    const Position center(1, 1);
+    Grid grid(3, 3);
+    SimulationConfig config;
+    config.queenLifespanYears = 1;
+    config.daysPerYear = 1;
+    config.hoursPerDay = 2;
+    Colony colony(center, 0);
+    colony.initialize(grid, config);
+    colony.spawnAnt(AntRole::WORKER, center, 0, config);
+    EXPECT_EQ(colony.getTotalPopulation(), 1u);
+    colony.stepAll(grid, config, 1);
+    EXPECT_TRUE(colony.isQueenAlive());
+    EXPECT_EQ(colony.getTotalPopulation(), 1u);
+    colony.stepAll(grid, config, 2);
+    EXPECT_FALSE(colony.isQueenAlive());
+    EXPECT_EQ(colony.getTotalPopulation(), 0u);
+}
+
+TEST(ColonyTests, ColonyExpandTests)
+{
+    Grid grid(5, 5);
+    const Position center(2, 2);
+    Cell nest(CellType::COLONY);
+    nest.addFoodAmount(2.0);
+    grid.setCell(center, nest);
+    SimulationConfig config;
+    Colony colony(center, 2);
+
+    for (int population = 0; population <= 201; ++population)
+    {
+        if (population > 0)
+            colony.spawnAnt(AntRole::WORKER, center, 10, config);
+        if (population != 0 && population != 100 && population != 101 &&
+            population != 200 && population != 201)
+            continue;
+        colony.updateExpansion(grid, 100);
+        const size_t expected = population <= 100 ? 1 : (population <= 200 ? 2 : 3);
+        EXPECT_EQ(colony.getColonyCells().size(), expected);
+        EXPECT_EQ(colony.getTotalPopulation(), static_cast<size_t>(population));
+        EXPECT_DOUBLE_EQ(grid.getCell(center).getFoodAmount(), 2.0);
+        int occupied = 0;
+        for (int y = 0; y < grid.getHeight(); ++y)
+            for (int x = 0; x < grid.getWidth(); ++x)
+                occupied += grid.getCell(Position(x, y)).getType() == CellType::COLONY;
+        EXPECT_EQ(occupied, expected);
+    }
+
+    for (const auto& ant : colony.getMembers())
+        for (int hour = 0; hour < 10; ++hour)
+            ant->advanceAge();
+    colony.updateExpansion(grid, 100);
+    EXPECT_EQ(colony.getTotalPopulation(), 0u);
+    EXPECT_EQ(colony.getColonyCells().size(), 3u);
 }
