@@ -3,6 +3,8 @@
 
 #include "../engine/simulation.hpp"
 
+#include <optional>
+
 class ConsoleViewer : public IViewer {
 
     public:
@@ -18,15 +20,19 @@ class ConsoleViewer : public IViewer {
         int renderEveryNHours_;
 
         bool open_ = true;
+        bool initialSummaryPrinted_ = false;
+        std::optional<int> lastRenderedHour_;
 };
 
 #ifdef USE_SFML
 #include <SFML/Graphics.hpp>
-#include <map>
+#include <array>
+#include <cstddef>
+#include <vector>
 
 class SfmlViewer : public IViewer {
     public:
-        SfmlViewer(int gridWidth, int gridHeight, int cellSize = 32);
+        SfmlViewer(int gridWidth, int gridHeight, int cellSize = 8);
 
         void render(const Grid& grid, int currentHour) override;
 
@@ -35,10 +41,37 @@ class SfmlViewer : public IViewer {
         }
 
     private:
+        struct CachedCell {
+            CellType type = CellType::EMPTY;
+            std::size_t slot = 0;
+        };
+
+        void initializeGeometry(int width, int height);
+        void updateGeometry(const Grid& grid);
+        void appendCell(std::size_t index, CellType type);
+        void removeCell(std::size_t index);
+        void updateViewSize();
+        void resetView();
+        void processEvents();
+
         int cellSize_;
+        int gridWidth_ = 0;
+        int gridHeight_ = 0;
+        bool geometryInitialized_ = false;
 
         sf::RenderWindow window_;
-        std::map<CellType, sf::Texture> textures_;
+        std::array<sf::Texture, 4> textures_;
+        std::array<sf::VertexArray, 4> geometry_;
+        std::array<std::vector<std::size_t>, 4> batchCells_;
+        std::array<std::size_t, 4> batchSizes_{};
+        std::vector<CachedCell> cachedCells_;
+        sf::Texture queenTexture_;
+        sf::Sprite queenSprite_;
+        sf::View view_;
+        float zoom_ = 1.f;
+        bool dragging_ = false;
+        sf::Vector2i previousMousePosition_;
+        std::optional<int> lastTitleHour_;
 };
 
 #endif
