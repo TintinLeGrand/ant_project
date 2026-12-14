@@ -258,7 +258,7 @@ Grid generateMap(const SimulationConfig& config, std::mt19937& rng) {
     const auto counts = obstacleCounts(static_cast<int>(std::llround(area * config.obstacleCoverage)),
                                       config.obstacleBlockFractions);
     Grid grid(config.gridWidth, config.gridHeight, config);
-    Cell nest(CellType::NEST);
+    Cell nest(CellType::COLONY);
     nest.addFoodAmount(config.initialColonyFood);
     nest.setExplore();
     grid.setCell(Position(config.gridWidth / 2, config.gridHeight / 2), nest);

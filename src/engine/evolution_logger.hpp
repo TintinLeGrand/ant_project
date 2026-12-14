@@ -15,7 +15,7 @@ public:
     EvolutionLogger& operator=(const EvolutionLogger&) = delete;
 
     void writeHeader();
-    void logStep(int hour, int population, double foodStock, double totalPheromones);
+    void logStep(int hour, int population, double foodStock, double totalPheromones, int hoursPerDay = 24);
 
 private:
     std::ofstream fileStream_;

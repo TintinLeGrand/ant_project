@@ -43,7 +43,7 @@ void expectTerrain(const Grid& grid, const SimulationConfig& config) {
     EXPECT_EQ(grid.getWidth(), config.gridWidth);
     EXPECT_EQ(grid.getHeight(), config.gridHeight);
     const Position center(config.gridWidth / 2, config.gridHeight / 2);
-    const auto nests = components(grid, CellType::NEST);
+    const auto nests = components(grid, CellType::COLONY);
     ASSERT_EQ(nests.size(), 1u);
     ASSERT_EQ(nests.front().size(), 1u);
     EXPECT_EQ(nests.front().front(), center);

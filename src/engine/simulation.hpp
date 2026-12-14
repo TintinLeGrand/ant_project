@@ -27,17 +27,19 @@ public:
     const SimulationConfig& getConfig() const { return config_; }
     Grid& getGrid() { return grid_; }
     const Grid& getGrid() const { return grid_; }
+    Colony& getColony() { return colony_; }
+    const Colony& getColony() const { return colony_; }
 
 private:
     int computeNextSlaverHour() const;
 
     SimulationConfig config_;
+    mutable std::mt19937 rng_;
     Grid grid_;
     Colony colony_;
     EvolutionLogger logger_;
     int currentHour_ = 0;
     int nextSlaverHour_ = 0;
-    mutable std::mt19937 rng_;
 };
 
 #endif

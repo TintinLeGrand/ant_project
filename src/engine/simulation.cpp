@@ -1,22 +1,39 @@
 #include "simulation.hpp"
 
 #include <array>
-#include <random>
+#include <limits>
 #include <stdexcept>
 
-#include "../models/cell.hpp"
-#include "../models/grid.hpp"
-#include "../models/position.hpp"
+#include "map_generator.hpp"
+
+namespace {
+SimulationConfig validatedConfig(const SimulationConfig& config) {
+    if (config.hoursPerDay <= 0 || config.daysPerYear <= 0 || config.queenLifespanYears <= 0 ||
+        config.slaverMinIntervalDays <= 0 || config.slaverMaxIntervalDays < config.slaverMinIntervalDays ||
+        config.colonyExpansionThreshold <= 0) {
+        throw std::invalid_argument("Parametres de temps ou de population invalides");
+    }
+    const auto hoursPerYear = static_cast<long long>(config.daysPerYear) * config.hoursPerDay;
+    if (hoursPerYear > std::numeric_limits<int>::max() / config.queenLifespanYears ||
+        static_cast<long long>(config.slaverMaxIntervalDays) * config.hoursPerDay >
+            std::numeric_limits<int>::max() - hoursPerYear * config.queenLifespanYears) {
+        throw std::invalid_argument("Duree de simulation trop grande");
+    }
+    return config;
+}
+}
 
 Simulator::Simulator(const SimulationConfig& config, const std::string& logPath)
-    : config_(config),
-      grid_(config_.gridWidth, config_.gridHeight),
+    : config_(validatedConfig(config)),
+      rng_(config_.seed ? *config_.seed : std::random_device{}()),
+      grid_(generateMap(config_, rng_)),
       colony_(Position(config_.gridWidth / 2, config_.gridHeight / 2), config_.initialColonyFood),
-      logger_(logPath),
-      currentHour_(0),
-      rng_(std::random_device{}()) {
+      logger_(logPath) {
     colony_.initialize(grid_, config_);
     nextSlaverHour_ = computeNextSlaverHour();
+    logger_.writeHeader();
+    logger_.logStep(0, static_cast<int>(colony_.getTotalPopulation()), colony_.getFoodStock(), 0.0,
+                    config_.hoursPerDay);
 }
 
 int Simulator::computeNextSlaverHour() const {
@@ -25,6 +42,10 @@ int Simulator::computeNextSlaverHour() const {
 }
 
 void Simulator::stepHour() {
+    const int maxHours = config_.queenLifespanYears * config_.daysPerYear * config_.hoursPerDay;
+    if (currentHour_ >= maxHours) {
+        return;
+    }
     ++currentHour_;
 
     colony_.stepAll(grid_, config_, currentHour_);
@@ -41,7 +62,6 @@ void Simulator::stepHour() {
         colony_.spawnSlaver(corners[cornerDist(rng_)], antMaxAgeHours);
         nextSlaverHour_ = computeNextSlaverHour();
     }
-
     grid_.updatePheromones();
 
     double totalPheromones = 0.0;
@@ -50,23 +70,15 @@ void Simulator::stepHour() {
             totalPheromones += grid_.getCell(Position(x, y)).getPheromoneLevel();
         }
     }
-
-    logger_.logStep(currentHour_,
-                    static_cast<int>(colony_.getTotalPopulation()),
-                    static_cast<double>(colony_.getFoodStock()),
-                    totalPheromones);
+    logger_.logStep(currentHour_, static_cast<int>(colony_.getTotalPopulation()),
+                    colony_.getFoodStock(), totalPheromones, config_.hoursPerDay);
 }
 
 void Simulator::run(IViewer* viewer) {
     const int maxHours = config_.queenLifespanYears * config_.daysPerYear * config_.hoursPerDay;
-
-    while (currentHour_ < maxHours && colony_.isQueenAlive()) {
-        if (viewer != nullptr && !viewer->isOpen()) {
-            break;
-        }
-
+    while (currentHour_ < maxHours && colony_.isQueenAlive() &&
+           (viewer == nullptr || viewer->isOpen())) {
         stepHour();
-
         if (viewer != nullptr) {
             viewer->render(grid_, currentHour_);
         }
