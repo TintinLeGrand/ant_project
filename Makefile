@@ -2,11 +2,18 @@
 CXX          := g++
 CXX_WIN      := x86_64-w64-mingw32-g++
 CXX_MAC      := zig c++ -target aarch64-macos
-SFML_PREFIX  := /opt/homebrew
-SFML_INCS    := -I$(SFML_PREFIX)/include
-SFML_LIBS    := -L$(SFML_PREFIX)/lib -lsfml-graphics -lsfml-audio -lsfml-window -lsfml-system
 
-CXXFLAGS     := -O2 -Wall -std=c++17 -Isrc $(SFML_INCS)
+SFML_MAC_PREFIX ?= /opt/homebrew
+SFML_MAC_INCS   := -I$(SFML_MAC_PREFIX)/include
+SFML_MAC_LIBS   := -L$(SFML_MAC_PREFIX)/lib -lsfml-graphics -lsfml-audio -lsfml-window -lsfml-system
+
+SFML_WIN_PREFIX ?= /usr/x86_64-w64-mingw32
+SFML_WIN_INCS   := -I$(SFML_WIN_PREFIX)/include
+SFML_WIN_LIBS   := -L$(SFML_WIN_PREFIX)/lib -lsfml-graphics -lsfml-audio -lsfml-window -lsfml-system
+
+SFML_LINUX_LIBS := -lsfml-graphics -lsfml-audio -lsfml-window -lsfml-system
+
+CXXFLAGS     := -O2 -Wall -std=c++17 -Isrc
 LDFLAGS_WIN  := -static
 
 SRC_DIR      := src
@@ -51,11 +58,11 @@ native: $(BIN)
 
 $(BIN): $(NATIVE_OBJS)
 	@mkdir -p $(dir $@)
-	$(CXX) $(CXXFLAGS) -DUSE_SFML $(NATIVE_OBJS) $(SFML_LIBS) -o $@
+	$(CXX) $(CXXFLAGS) $(SFML_MAC_INCS) -DUSE_SFML $(NATIVE_OBJS) $(SFML_MAC_LIBS) -o $@
 
 $(NATIVE_OBJ_DIR)/%.o: $(SRC_DIR)/%.cpp $(HEADERS)
 	@mkdir -p $(dir $@)
-	$(CXX) $(CXXFLAGS) -DUSE_SFML -c $< -o $@
+	$(CXX) $(CXXFLAGS) $(SFML_MAC_INCS) -DUSE_SFML -c $< -o $@
 
 $(OBJ_DIR)/%.o: $(SRC_DIR)/%.cpp $(HEADERS)
 	@mkdir -p $(dir $@)
@@ -63,15 +70,15 @@ $(OBJ_DIR)/%.o: $(SRC_DIR)/%.cpp $(HEADERS)
 
 linux: $(SRCS) $(HEADERS)
 	@mkdir -p $(BUILD_DIR)
-	$(CXX) $(CXXFLAGS) $(SRCS) $(SFML_LIBS) -o $(BIN_LINUX)
+	$(CXX) $(CXXFLAGS) $(SRCS) -o $(BIN_LINUX)
 
 windows: $(SRCS) $(HEADERS)
 	@mkdir -p $(BUILD_DIR)
-	$(CXX_WIN) $(CXXFLAGS) $(LDFLAGS_WIN) $(SRCS) $(SFML_LIBS) -o $(BIN_WINDOWS)
+	$(CXX_WIN) $(CXXFLAGS) $(LDFLAGS_WIN) $(SRCS) -o $(BIN_WINDOWS)
 
 macos: $(SRCS) $(HEADERS)
 	@mkdir -p $(BUILD_DIR)
-	$(CXX_MAC) $(CXXFLAGS) -DUSE_SFML $(SRCS) $(SFML_LIBS) -o $(BIN_MACOS)
+	$(CXX_MAC) $(CXXFLAGS) $(SFML_MAC_INCS) -DUSE_SFML $(SRCS) $(SFML_MAC_LIBS) -o $(BIN_MACOS)
 
 $(GTEST_DIR)/src/gtest-all.cc:
 	@mkdir -p $(THIRD_PARTY)
