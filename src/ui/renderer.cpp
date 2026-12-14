@@ -24,7 +24,7 @@ void ConsoleViewer::render(const Grid& grid, int currentHour) {
         }
         std::cout << "Cases initiales : vides=" << counts[static_cast<std::size_t>(CellType::EMPTY)]
                   << ", nourriture=" << counts[static_cast<std::size_t>(CellType::FOOD)]
-                  << ", nid=" << counts[static_cast<std::size_t>(CellType::NEST)]
+                  << ", nid=" << counts[static_cast<std::size_t>(CellType::COLONY)]
                   << ", obstacles=" << counts[static_cast<std::size_t>(CellType::OBSTACLE)]
                   << " | Nourriture initiale=" << food << "\n";
         initialSummaryPrinted_ = true;

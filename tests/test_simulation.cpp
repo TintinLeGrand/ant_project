@@ -131,6 +131,47 @@ TEST(SimulatorTest, QueenInitialStateAndLifespanUseConfiguredHours) {
     std::remove(logPath.c_str());
 }
 
+TEST(SimulatorTest, GeneratedTerrainKeepsBirthsExpansionAndSlaverArrivals) {
+    const std::string logPath = "build/test_sim_generated_colony.txt";
+    SimulationConfig cfg;
+    cfg.gridWidth = 9;
+    cfg.gridHeight = 9;
+    cfg.obstacleCoverage = 0;
+    cfg.smallFoodCoverage = 0;
+    cfg.largeFoodStockCount = 1;
+    cfg.hoursPerDay = 2;
+    cfg.colonyExpansionThreshold = 2;
+    cfg.slaverMinIntervalDays = 1;
+    cfg.slaverMaxIntervalDays = 1;
+    cfg.seed = 42;
+    {
+        Simulator sim(cfg, logPath);
+        sim.stepHour();
+        sim.stepHour();
+
+        const Colony& colony = sim.getColony();
+        EXPECT_EQ(colony.getTotalPopulation(), 3u);
+        EXPECT_EQ(colony.getCountByRole(AntRole::SLAVER), 1u);
+        EXPECT_EQ(colony.getColonyCells().size(), 2u);
+        int nestCells = 0;
+        int foodCells = 0;
+        double food = 0;
+        for (int y = 0; y < cfg.gridHeight; ++y) {
+            for (int x = 0; x < cfg.gridWidth; ++x) {
+                const Cell& cell = sim.getGrid().getCell(Position(x, y));
+                nestCells += cell.getType() == CellType::COLONY;
+                foodCells += cell.getType() == CellType::FOOD;
+                food += cell.getFoodAmount();
+            }
+        }
+        EXPECT_EQ(nestCells, 2);
+        EXPECT_EQ(foodCells, cfg.largeFoodStockCells);
+        EXPECT_DOUBLE_EQ(food, cfg.largeFoodStockUnits + cfg.initialColonyFood);
+        EXPECT_NE(readAllFile(logPath).find("\n2 1 3 2 0\n"), std::string::npos);
+    }
+    std::remove(logPath.c_str());
+}
+
 TEST(EvolutionLoggerTest, ConfiguredDayLengthAndInvalidDayLength) {
     std::ostringstream output;
     EvolutionLogger logger(output);
