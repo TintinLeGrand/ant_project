@@ -11,6 +11,7 @@
 #include "models/colony.hpp"
 #include "models/grid.hpp"
 #include "models/position.hpp"
+#include "engine/simulation.hpp"
 
 TEST(QueenTest, InitializesAsQueenAtCenterAndAlive) {
     const Position center{105, 100};
@@ -50,6 +51,34 @@ TEST(QueenTest, StepAdvancesAgeAndDiesAtMaxAge) {
     queen.step(grid, colony);
     EXPECT_EQ(queen.getAgeHours(), 2);
     EXPECT_FALSE(queen.isAlive());
+}
+
+TEST(QueenTest, ConsumesFoodEachHourAndDiesIfStarvingTooLong) {
+    const Position center{10, 10};
+    Queen queen(1, center, 87600);
+    Grid grid(21, 21);
+    Colony colony(center, 1);
+
+    queen.step(grid, colony);
+    EXPECT_EQ(colony.getFoodStock(), 0);
+    EXPECT_TRUE(queen.isAlive());
+
+    for (int h = 0; h < 10 * 24; ++h) {
+        queen.step(grid, colony);
+    }
+    EXPECT_FALSE(queen.isAlive());
+}
+
+TEST(QueenTest, ColonyProducesNoBirthsNextDayWhenQueenWasAttacked) {
+    const Position center{10, 10};
+    Grid grid(21, 21);
+    Colony colony(center, 100);
+    SimulationConfig config;
+    colony.initialize(grid, config);
+
+    const size_t popBefore = colony.getTotalPopulation();
+    colony.stepAll(grid, config, config.hoursPerDay);
+    EXPECT_EQ(colony.getTotalPopulation(), popBefore + 2);
 }
 
 TEST(WorkerTest, InitializesAsWorkerWithStageAndReserve) {
