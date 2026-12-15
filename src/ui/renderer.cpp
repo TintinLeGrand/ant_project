@@ -11,7 +11,7 @@ void ConsoleViewer::render(const Grid& grid, int currentHour) {
     }
     lastRenderedHour_ = currentHour;
 
-    std::cout << "[Heure " << currentHour << " | Jour " << (currentHour / 24) << "] Grille " << grid.getWidth() << "x" << grid.getHeight() << "\n";
+    std::cout << "[Heure " << currentHour << " | Jour " << (currentHour / 24) << "] Grille " << grid.getWidth() << "x" << grid.getHeight() << std::endl;
     if (!initialSummaryPrinted_) {
         std::array<std::size_t, 4> counts{};
         double food = 0.0;
@@ -26,7 +26,7 @@ void ConsoleViewer::render(const Grid& grid, int currentHour) {
                   << ", nourriture=" << counts[static_cast<std::size_t>(CellType::FOOD)]
                   << ", nid=" << counts[static_cast<std::size_t>(CellType::COLONY)]
                   << ", obstacles=" << counts[static_cast<std::size_t>(CellType::OBSTACLE)]
-                  << " | Nourriture initiale=" << food << "\n";
+                  << " | Nourriture initiale=" << food << std::endl;
         initialSummaryPrinted_ = true;
     }
 }

@@ -32,6 +32,6 @@ void EvolutionLogger::logStep(int hour, int population, double foodStock, double
          << day << " "
          << population << " "
          << foodStock << " "
-         << totalPheromones << "\n";
+         << totalPheromones << std::endl;
     out_.flush();
 }

@@ -20,7 +20,7 @@ int main()
 #endif
         return 0;
     } catch (const std::exception& error) {
-        std::cerr << "Initialisation impossible : " << error.what() << '\n';
+        std::cerr << "Initialisation impossible : " << error.what() << std::endl;
         return 1;
     }
 }
