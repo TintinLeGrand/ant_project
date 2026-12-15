@@ -10,6 +10,7 @@ class Grid;
 class Colony;
 
 class Ant {
+    friend class Soldier;
 public:
     Ant(int id,
         AntRole role,

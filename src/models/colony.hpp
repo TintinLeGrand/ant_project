@@ -45,6 +45,7 @@ public:
     const std::vector<Position>& getColonyCells() const;
     const std::vector<std::unique_ptr<Ant>>& getMembers() const;
     const std::vector<std::unique_ptr<Slaver>>& getIntruders() const;
+    int getPendingLarvaeBonus() const;
 
 private:
     Position center_;

@@ -242,6 +242,44 @@ TEST(SoldierTest, FightSlaverDoesNotCrashWhenAlive) {
     EXPECT_TRUE(soldier.isAlive());
 }
 
+TEST(SoldierTest, FightSlaverDefeatsEnemyAndRescuesStolenLarvae) {
+    const Position center{10, 10};
+    const Position corner{0, 0};
+    Soldier soldier(33, center, center, 8760);
+    Slaver enemy(2, center, corner, 8760);
+    enemy.captureLarvae(2);
+
+    Colony colony(center, 10);
+    SimulationConfig config;
+    Grid grid(21, 21);
+    colony.initialize(grid, config);
+
+    soldier.fightSlaver(enemy, colony);
+
+    EXPECT_FALSE(enemy.isAlive());
+    EXPECT_EQ(colony.getPendingLarvaeBonus(), 2);
+}
+
+TEST(SoldierTest, ReturnsTowardCenterEveryHundredDays) {
+    const Position start{15, 15};
+    const Position center{10, 10};
+    Soldier soldier(34, start, center, 87600);
+    Grid grid(21, 21);
+    Colony colony(center, 50);
+
+    for (int y = 0; y < grid.getHeight(); ++y) {
+        for (int x = 0; x < grid.getWidth(); ++x) {
+            grid.getCell(Position(x, y)).setExplored(true);
+        }
+    }
+
+    for (int h = 0; h < 100 * 24; ++h) {
+        soldier.step(grid, colony);
+    }
+
+    EXPECT_EQ(soldier.getPosition(), center);
+}
+
 TEST(SlaverTest, InitializesAsSlaverAtEntryCornerWithoutLarvae) {
     const Position corner{0, 0};
     const Position colonyCenter{105, 100};

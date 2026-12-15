@@ -4,13 +4,28 @@
 #include <vector>
 
 #include "models/ants/ant_role.hpp"
+#include "models/ants/slaver.hpp"
 #include "models/cell.hpp"
+#include "models/colony.hpp"
 #include "models/grid.hpp"
 
 namespace {
+constexpr int kReturnToCenterDays = 100;
+constexpr int kHoursPerDay = 24;
+
 std::mt19937& soldierRng() {
     static std::mt19937 rng{std::random_device{}()};
     return rng;
+}
+
+int stepToward(int current, int target) {
+    if (current < target) {
+        return current + 1;
+    }
+    if (current > target) {
+        return current - 1;
+    }
+    return current;
 }
 }
 
@@ -27,6 +42,21 @@ void Soldier::step(Grid& grid, Colony&) {
 
     advanceAge();
     if (!isAlive()) {
+        return;
+    }
+
+    if (ageHours > 0 && ageHours % (kReturnToCenterDays * kHoursPerDay) == 0) {
+        while (!(pos == colonyCenter)) {
+            const Position next{
+                stepToward(pos.getX(), colonyCenter.getX()),
+                stepToward(pos.getY(), colonyCenter.getY())
+            };
+            if (!grid.isValidPosition(next) || grid.getCell(next).isObstacle()) {
+                break;
+            }
+            setPosition(next);
+        }
+        recordStep(pos);
         return;
     }
 
@@ -56,9 +86,20 @@ void Soldier::step(Grid& grid, Colony&) {
     recordStep(pos);
 }
 
-void Soldier::fightSlaver(Slaver&) {
-    if (!isAlive()) {
+void Soldier::fightSlaver(Slaver& enemy) {
+    if (!isAlive() || !enemy.isAlive()) {
         return;
     }
-    // TODO : combat + recueration larves on a besoind de colony et slaver
+    enemy.alive = false;
+}
+
+void Soldier::fightSlaver(Slaver& enemy, Colony& colony) {
+    if (!isAlive() || !enemy.isAlive()) {
+        return;
+    }
+    const int rescued = enemy.getStolenLarvae();
+    enemy.alive = false;
+    if (rescued > 0) {
+        colony.rescueLarvae(rescued);
+    }
 }

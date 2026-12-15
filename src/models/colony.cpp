@@ -54,6 +54,10 @@ void Colony::depositFood(int amount) {
     }
 }
 
+int Colony::getPendingLarvaeBonus() const {
+    return pendingLarvaeBonus_;
+}
+
 bool Colony::consumeFood(int amount) {
     if (amount <= 0) {
         return true;
