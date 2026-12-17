@@ -306,9 +306,9 @@ TEST(SlaverTest, CapturesLarvaeAndSwitchesToReturningMode) {
 
 TEST(SlaverTest, DiesAfterTenDaysWithoutFood) {
     const Position corner{0, 0};
-    const Position colonyCenter{20, 20};
+    const Position colonyCenter{200, 200};
     Slaver slaver(42, corner, colonyCenter, 8760);
-    Grid grid(31, 31);
+    Grid grid(250, 250);
     Colony colony(colonyCenter, 2);
 
     for (int h = 0; h < 10 * 24; ++h) {
@@ -317,4 +317,32 @@ TEST(SlaverTest, DiesAfterTenDaysWithoutFood) {
     }
 
     EXPECT_FALSE(slaver.isAlive());
+}
+
+TEST(SlaverTest, AttacksQueenAndStealsLarvaeAtColonyCenter) {
+    const Position center{5, 5};
+    const Position corner{0, 0};
+    Slaver slaver(50, Position{4, 4}, center, 8760);
+    Grid grid(11, 11);
+    Colony colony(center, 20);
+
+    slaver.step(grid, colony);
+
+    EXPECT_EQ(slaver.getPosition(), center);
+    EXPECT_GT(slaver.getStolenLarvae(), 0);
+    EXPECT_TRUE(slaver.isReturning());
+}
+
+TEST(SlaverTest, ReturnsTowardCornerWhenCarryingLarvae) {
+    const Position center{5, 5};
+    const Position corner{0, 0};
+    Slaver slaver(51, corner, center, 8760);
+    slaver.setPosition(Position{3, 3});
+    slaver.captureLarvae(2);
+    Grid grid(11, 11);
+    Colony colony(center, 20);
+
+    slaver.step(grid, colony);
+
+    EXPECT_EQ(slaver.getPosition(), Position(2, 2));
 }

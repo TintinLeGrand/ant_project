@@ -54,8 +54,14 @@ void Slaver::step(Grid& grid, Colony&) {
         stepToward(pos.getY(), target.getY())
     };
 
-    if (grid.isValidPosition(next) && grid.getCell(next).getType() != CellType::OBSTACLE) {
+    if (grid.isValidPosition(next) && !grid.getCell(next).isObstacle()) {
         setPosition(next);
+    }
+
+    if (!returningToEnemyNest && pos == colonyCenter) {
+        captureLarvae(kMaxStolenLarvae);
+    } else if (returningToEnemyNest && stolenLarvae > 0 && pos == entryCorner) {
+        alive = false;
     }
 
     recordStep(pos);
