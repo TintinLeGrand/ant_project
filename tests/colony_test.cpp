@@ -198,7 +198,7 @@ TEST(ColonyTests, ColonyExpandTests)
         for (int y = 0; y < grid.getHeight(); ++y)
             for (int x = 0; x < grid.getWidth(); ++x)
                 occupied += grid.getCell(Position(x, y)).getType() == CellType::COLONY;
-        EXPECT_EQ(occupied, expected);
+        EXPECT_EQ(static_cast<size_t>(occupied), expected);
     }
 
     for (const auto& ant : colony.getMembers())

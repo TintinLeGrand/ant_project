@@ -86,8 +86,9 @@ TEST(GridTests, CapacitiesUseTheConfiguredLimits)
         EXPECT_TRUE(grid.canOccupy(pos, expected));
         EXPECT_FALSE(grid.canOccupy(pos, expected + 1));
         EXPECT_FALSE(grid.canOccupy(pos, -1));
-        if (expected > 0)
+        if (expected > 0) {
             EXPECT_TRUE(grid.canOccupy(pos, expected - 1));
+        }
     }
 }
 
