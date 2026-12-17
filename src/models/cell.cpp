@@ -1,4 +1,5 @@
 #include "cell.hpp"
+#include <algorithm>
 
 Cell::Cell()
     : type(CellType::EMPTY), foodAmount(0.0), pheromoneLevel(0.0), explored(false)
@@ -10,14 +11,9 @@ Cell::Cell(CellType type)
 {
 }
 
-void Cell::evaporate()
+void Cell::evaporate(double rate)
 {
-    return;
-}
-
-void Cell::diffuse()
-{
-    return;
+    pheromoneLevel *= 1.0 - std::clamp(rate, 0.0, 1.0);
 }
 
 CellType Cell::getType() const
@@ -50,9 +46,9 @@ double Cell::getPheromoneLevel() const
     return pheromoneLevel;
 }
 
-void Cell::setPheromoneLevel(double pheromone)
+void Cell::setPheromoneLevel(double pheromone, double saturation)
 {
-    pheromoneLevel = pheromone;
+    pheromoneLevel = std::clamp(pheromone, 0.0, std::max(0.0, saturation));
 }
 
 bool Cell::isExplored() const

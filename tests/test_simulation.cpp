@@ -75,6 +75,9 @@ TEST(SimulatorTest, StepHourAdvancesTimeAndLogs) {
         SimulationConfig cfg;
         cfg.gridWidth = 5;
         cfg.gridHeight = 5;
+        cfg.obstacleCoverage = 0.0;
+        cfg.smallFoodCoverage = 0.0;
+        cfg.largeFoodStockCount = 0;
 
         Simulator sim(cfg, logPath);
         EXPECT_EQ(sim.getCurrentHour(), 0);
@@ -85,10 +88,96 @@ TEST(SimulatorTest, StepHourAdvancesTimeAndLogs) {
     }
 
     const std::string content = readAllFile(logPath);
-    EXPECT_NE(content.find("1 0 "), std::string::npos);
-    EXPECT_NE(content.find("\n2 0 "), std::string::npos);
+    EXPECT_NE(content.find("# hour day population food_stock total_pheromones\n0 0 1 2 0\n"), std::string::npos);
+    EXPECT_NE(content.find("\n1 0 1 2 0\n"), std::string::npos);
+    EXPECT_NE(content.find("\n2 0 1 2 0\n"), std::string::npos);
 
     std::remove(logPath.c_str());
+}
+
+TEST(SimulatorTest, QueenInitialStateAndLifespanUseConfiguredHours) {
+    const std::string logPath = "build/test_sim_queen.txt";
+    SimulationConfig cfg;
+    cfg.gridWidth = 1;
+    cfg.gridHeight = 1;
+    cfg.obstacleCoverage = 0;
+    cfg.smallFoodCoverage = 0;
+    cfg.largeFoodStockCount = 0;
+    cfg.queenLifespanYears = 1;
+    cfg.daysPerYear = 1;
+    cfg.hoursPerDay = 2;
+    cfg.seed = 0;
+    {
+        Simulator sim(cfg, logPath);
+        const Colony& colony = sim.getColony();
+        EXPECT_TRUE(colony.isQueenAlive());
+        EXPECT_EQ(colony.getCountByRole(AntRole::QUEEN), 1u);
+        EXPECT_EQ(colony.getCenter(), Position(0, 0));
+        EXPECT_EQ(colony.getTotalPopulation(), 1u);
+        EXPECT_DOUBLE_EQ(colony.getFoodStock(), 2.0);
+        EXPECT_EQ(sim.getGrid().getCell(Position(0, 0)).getType(), CellType::COLONY);
+        EXPECT_NE(readAllFile(logPath).find("\n0 0 1 2 0\n"), std::string::npos);
+        sim.stepHour();
+        EXPECT_EQ(sim.getCurrentHour(), 1);
+        EXPECT_TRUE(colony.isQueenAlive());
+        sim.run();
+        EXPECT_EQ(sim.getCurrentHour(), 2);
+        EXPECT_FALSE(colony.isQueenAlive());
+        EXPECT_EQ(colony.getTotalPopulation(), 0u);
+        EXPECT_NE(readAllFile(logPath).find("\n2 1 0 2 0\n"), std::string::npos);
+        sim.stepHour();
+        EXPECT_EQ(sim.getCurrentHour(), 2);
+    }
+    std::remove(logPath.c_str());
+}
+
+TEST(SimulatorTest, GeneratedTerrainKeepsBirthsExpansionAndSlaverArrivals) {
+    const std::string logPath = "build/test_sim_generated_colony.txt";
+    SimulationConfig cfg;
+    cfg.gridWidth = 9;
+    cfg.gridHeight = 9;
+    cfg.obstacleCoverage = 0;
+    cfg.smallFoodCoverage = 0;
+    cfg.largeFoodStockCount = 1;
+    cfg.hoursPerDay = 2;
+    cfg.colonyExpansionThreshold = 2;
+    cfg.slaverMinIntervalDays = 1;
+    cfg.slaverMaxIntervalDays = 1;
+    cfg.seed = 42;
+    {
+        Simulator sim(cfg, logPath);
+        sim.stepHour();
+        sim.stepHour();
+
+        const Colony& colony = sim.getColony();
+        EXPECT_EQ(colony.getTotalPopulation(), 3u);
+        EXPECT_EQ(colony.getCountByRole(AntRole::SLAVER), 1u);
+        EXPECT_EQ(colony.getColonyCells().size(), 2u);
+        int nestCells = 0;
+        int foodCells = 0;
+        double food = 0;
+        for (int y = 0; y < cfg.gridHeight; ++y) {
+            for (int x = 0; x < cfg.gridWidth; ++x) {
+                const Cell& cell = sim.getGrid().getCell(Position(x, y));
+                nestCells += cell.getType() == CellType::COLONY;
+                foodCells += cell.getType() == CellType::FOOD;
+                food += cell.getFoodAmount();
+            }
+        }
+        EXPECT_EQ(nestCells, 2);
+        EXPECT_EQ(foodCells, cfg.largeFoodStockCells);
+        EXPECT_DOUBLE_EQ(food, cfg.largeFoodStockUnits + cfg.initialColonyFood);
+        EXPECT_NE(readAllFile(logPath).find("\n2 1 3 2 0\n"), std::string::npos);
+    }
+    std::remove(logPath.c_str());
+}
+
+TEST(EvolutionLoggerTest, ConfiguredDayLengthAndInvalidDayLength) {
+    std::ostringstream output;
+    EvolutionLogger logger(output);
+    logger.logStep(10, 1, 2.0, 3.0, 5);
+    EXPECT_EQ(output.str(), "10 2 1 2 3\n");
+    EXPECT_THROW(logger.logStep(1, 1, 2.0, 3.0, 0), std::invalid_argument);
 }
 
 TEST(SimulatorTest, RunStopsWhenViewerCloses) {
@@ -98,6 +187,9 @@ TEST(SimulatorTest, RunStopsWhenViewerCloses) {
     SimulationConfig cfg;
     cfg.gridWidth = 5;
     cfg.gridHeight = 5;
+    cfg.obstacleCoverage = 0.0;
+    cfg.smallFoodCoverage = 0.0;
+    cfg.largeFoodStockCount = 0;
     cfg.queenLifespanYears = 1;
     cfg.daysPerYear = 10;
     cfg.hoursPerDay = 24;

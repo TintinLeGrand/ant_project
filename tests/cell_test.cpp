@@ -57,6 +57,35 @@ TEST(CellTests, CellPheromoneTests)
     EXPECT_DOUBLE_EQ(cell.getPheromoneLevel(), 10.0);
 }
 
+TEST(CellTests, PheromoneSaturationAndLowerBound)
+{
+    Cell cell;
+    cell.setPheromoneLevel(1500.0);
+    EXPECT_DOUBLE_EQ(cell.getPheromoneLevel(), 1000.0);
+    cell.setPheromoneLevel(200.0, 75.0);
+    EXPECT_DOUBLE_EQ(cell.getPheromoneLevel(), 75.0);
+    cell.setPheromoneLevel(1500.0, 2000.0);
+    EXPECT_DOUBLE_EQ(cell.getPheromoneLevel(), 1500.0);
+    cell.setPheromoneLevel(-10.0);
+    EXPECT_DOUBLE_EQ(cell.getPheromoneLevel(), 0.0);
+    cell.setPheromoneLevel(10.0, 0.0);
+    EXPECT_DOUBLE_EQ(cell.getPheromoneLevel(), 0.0);
+}
+
+TEST(CellTests, EvaporationUsesTheRequestedRate)
+{
+    Cell cell;
+    cell.setPheromoneLevel(100.0);
+    cell.evaporate();
+    EXPECT_DOUBLE_EQ(cell.getPheromoneLevel(), 95.0);
+    cell.evaporate(0.2);
+    EXPECT_DOUBLE_EQ(cell.getPheromoneLevel(), 76.0);
+    cell.evaporate(0.0);
+    EXPECT_DOUBLE_EQ(cell.getPheromoneLevel(), 76.0);
+    cell.evaporate(1.0);
+    EXPECT_DOUBLE_EQ(cell.getPheromoneLevel(), 0.0);
+}
+
 TEST(CellTests, CellExplorationTests)
 {
     Cell cell(CellType::EMPTY);
