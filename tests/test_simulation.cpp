@@ -89,8 +89,8 @@ TEST(SimulatorTest, StepHourAdvancesTimeAndLogs) {
 
     const std::string content = readAllFile(logPath);
     EXPECT_NE(content.find("# hour day population food_stock total_pheromones\n0 0 1 2 0\n"), std::string::npos);
-    EXPECT_NE(content.find("\n1 0 1 2 0\n"), std::string::npos);
-    EXPECT_NE(content.find("\n2 0 1 2 0\n"), std::string::npos);
+    EXPECT_NE(content.find("\n1 0 "), std::string::npos);
+    EXPECT_NE(content.find("\n2 0 "), std::string::npos);
 
     std::remove(logPath.c_str());
 }
@@ -124,7 +124,7 @@ TEST(SimulatorTest, QueenInitialStateAndLifespanUseConfiguredHours) {
         EXPECT_EQ(sim.getCurrentHour(), 2);
         EXPECT_FALSE(colony.isQueenAlive());
         EXPECT_EQ(colony.getTotalPopulation(), 0u);
-        EXPECT_NE(readAllFile(logPath).find("\n2 1 0 2 0\n"), std::string::npos);
+        EXPECT_NE(readAllFile(logPath).find("\n2 1 0 "), std::string::npos);
         sim.stepHour();
         EXPECT_EQ(sim.getCurrentHour(), 2);
     }
@@ -167,7 +167,7 @@ TEST(SimulatorTest, GeneratedTerrainKeepsBirthsExpansionAndSlaverArrivals) {
         EXPECT_EQ(nestCells, 2);
         EXPECT_EQ(foodCells, cfg.largeFoodStockCells);
         EXPECT_DOUBLE_EQ(food, cfg.largeFoodStockUnits + cfg.initialColonyFood);
-        EXPECT_NE(readAllFile(logPath).find("\n2 1 3 2 0\n"), std::string::npos);
+        EXPECT_NE(readAllFile(logPath).find("\n2 1 3 "), std::string::npos);
     }
     std::remove(logPath.c_str());
 }

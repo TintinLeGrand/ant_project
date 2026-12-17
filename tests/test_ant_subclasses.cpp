@@ -308,7 +308,7 @@ TEST(SlaverTest, DiesAfterTenDaysWithoutFood) {
     const Position corner{0, 0};
     const Position colonyCenter{200, 200};
     Slaver slaver(42, corner, colonyCenter, 8760);
-    Grid grid(250, 250);
+    Grid grid(251, 251);
     Colony colony(colonyCenter, 2);
 
     for (int h = 0; h < 10 * 24; ++h) {
