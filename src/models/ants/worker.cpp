@@ -176,12 +176,45 @@ void Worker::stepReturning(Grid& grid, Colony& colony) {
         return;
     }
 
-    const Position next{
+    const Position direct{
         stepToward(pos.getX(), colonyCenter.getX()),
         stepToward(pos.getY(), colonyCenter.getY())
     };
 
-    if (grid.isValidPosition(next) && !grid.getCell(next).isObstacle()) {
+    Position next = direct;
+    if (!grid.isValidPosition(next) || grid.getCell(next).isObstacle()) {
+        int bestDist = manhattanDistance(pos, colonyCenter);
+        std::vector<Position> fallback;
+
+        for (int dy = -1; dy <= 1; ++dy) {
+            for (int dx = -1; dx <= 1; ++dx) {
+                if (dx == 0 && dy == 0) {
+                    continue;
+                }
+                const Position cand{pos.getX() + dx, pos.getY() + dy};
+                if (!grid.isValidPosition(cand) || grid.getCell(cand).isObstacle()) {
+                    continue;
+                }
+                const int d = manhattanDistance(cand, colonyCenter);
+                if (d < bestDist) {
+                    bestDist = d;
+                    fallback.clear();
+                    fallback.push_back(cand);
+                } else if (d == bestDist) {
+                    fallback.push_back(cand);
+                }
+            }
+        }
+
+        if (!fallback.empty()) {
+            std::uniform_int_distribution<std::size_t> dist(0, fallback.size() - 1);
+            next = fallback[dist(workerRng())];
+        } else {
+            next = pos;
+        }
+    }
+
+    if (!(next == pos) && grid.isValidPosition(next) && !grid.getCell(next).isObstacle()) {
         setPosition(next);
         ++returnSteps;
         depositTrailPheromone(grid.getCell(pos), returnSteps);

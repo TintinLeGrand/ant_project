@@ -35,6 +35,7 @@ void Scout::step(Grid& grid, Colony&) {
     }
 
     std::vector<Position> candidates;
+    std::vector<Position> unexplored;
     for (int dy = -1; dy <= 1; ++dy) {
         for (int dx = -1; dx <= 1; ++dx) {
             if (dx == 0 && dy == 0) {
@@ -44,16 +45,21 @@ void Scout::step(Grid& grid, Colony&) {
             if (!grid.isValidPosition(next)) {
                 continue;
             }
-            if (grid.getCell(next).getType() == CellType::OBSTACLE) {
+            const Cell& cell = grid.getCell(next);
+            if (cell.getType() == CellType::OBSTACLE) {
                 continue;
             }
             candidates.push_back(next);
+            if (!cell.isExplored()) {
+                unexplored.push_back(next);
+            }
         }
     }
 
-    if (!candidates.empty()) {
-        std::uniform_int_distribution<std::size_t> dist(0, candidates.size() - 1);
-        setPosition(candidates[dist(scoutRng())]);
+    const auto& pool = unexplored.empty() ? candidates : unexplored;
+    if (!pool.empty()) {
+        std::uniform_int_distribution<std::size_t> dist(0, pool.size() - 1);
+        setPosition(pool[dist(scoutRng())]);
         if (grid.isValidPosition(pos)) {
             grid.getCell(pos).setExplore();
         }
