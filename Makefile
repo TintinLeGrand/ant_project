@@ -3,6 +3,8 @@ CXX          := g++
 CXX_WIN      := x86_64-w64-mingw32-g++
 CXX_MAC      := zig c++ -target aarch64-macos
 
+UNAME_S := $(shell uname -s)
+
 SFML_MAC_PREFIX ?= /opt/homebrew
 SFML_MAC_INCS   := -I$(SFML_MAC_PREFIX)/include
 SFML_MAC_LIBS   := -L$(SFML_MAC_PREFIX)/lib -lsfml-graphics -lsfml-audio -lsfml-window -lsfml-system
@@ -11,7 +13,19 @@ SFML_WIN_PREFIX ?= /usr/x86_64-w64-mingw32
 SFML_WIN_INCS   := -I$(SFML_WIN_PREFIX)/include
 SFML_WIN_LIBS   := -L$(SFML_WIN_PREFIX)/lib -lsfml-graphics -lsfml-audio -lsfml-window -lsfml-system
 
-SFML_LINUX_LIBS := -lsfml-graphics -lsfml-audio -lsfml-window -lsfml-system
+SFML_LINUX_INCS := $(shell pkg-config --cflags sfml-graphics sfml-window sfml-system 2>/dev/null)
+SFML_LINUX_LIBS := $(shell pkg-config --libs sfml-graphics sfml-window sfml-system 2>/dev/null)
+ifeq ($(strip $(SFML_LINUX_LIBS)),)
+SFML_LINUX_LIBS := -lsfml-graphics -lsfml-window -lsfml-system
+endif
+
+ifeq ($(UNAME_S),Darwin)
+SFML_NATIVE_INCS := $(SFML_MAC_INCS)
+SFML_NATIVE_LIBS := $(SFML_MAC_LIBS)
+else
+SFML_NATIVE_INCS := $(SFML_LINUX_INCS)
+SFML_NATIVE_LIBS := $(SFML_LINUX_LIBS)
+endif
 
 CXXFLAGS     := -O2 -Wall -std=c++17 -Isrc
 LDFLAGS_WIN  := -static
@@ -58,11 +72,11 @@ native: $(BIN)
 
 $(BIN): $(NATIVE_OBJS)
 	@mkdir -p $(dir $@)
-	$(CXX) $(CXXFLAGS) $(SFML_MAC_INCS) -DUSE_SFML $(NATIVE_OBJS) $(SFML_MAC_LIBS) -o $@
+	$(CXX) $(CXXFLAGS) $(SFML_NATIVE_INCS) -DUSE_SFML $(NATIVE_OBJS) $(SFML_NATIVE_LIBS) -o $@
 
 $(NATIVE_OBJ_DIR)/%.o: $(SRC_DIR)/%.cpp $(HEADERS)
 	@mkdir -p $(dir $@)
-	$(CXX) $(CXXFLAGS) $(SFML_MAC_INCS) -DUSE_SFML -c $< -o $@
+	$(CXX) $(CXXFLAGS) $(SFML_NATIVE_INCS) -DUSE_SFML -c $< -o $@
 
 $(OBJ_DIR)/%.o: $(SRC_DIR)/%.cpp $(HEADERS)
 	@mkdir -p $(dir $@)
