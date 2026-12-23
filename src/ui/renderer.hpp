@@ -3,12 +3,16 @@
 
 #include "../engine/simulation.hpp"
 
+#include <iostream>
 #include <optional>
+#include <ostream>
+#include <string>
+#include <vector>
 
 class ConsoleViewer : public IViewer {
 
     public:
-        explicit ConsoleViewer(int renderEveryNHours = 24);
+        explicit ConsoleViewer(int renderEveryNHours = 24, int mapRadius = 0, std::ostream& out = std::cout);
 
         void render(const Grid& grid, const Colony& colony, int currentHour) override;
 
@@ -17,7 +21,13 @@ class ConsoleViewer : public IViewer {
         }
 
     private:
+        void printInitialSummary(const Grid& grid);
+        void printReport(const Grid& grid, const Colony& colony, int currentHour);
+        void printMap(const Grid& grid, const Colony& colony);
+
         int renderEveryNHours_;
+        int mapRadius_;
+        std::ostream& out_;
 
         bool open_ = true;
         bool initialSummaryPrinted_ = false;

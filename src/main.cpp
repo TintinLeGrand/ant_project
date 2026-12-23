@@ -23,7 +23,7 @@ int main()
             viewer.render(grid, simulator.getColony(), simulator.getCurrentHour());
         }
 #else
-        ConsoleViewer viewer;
+        ConsoleViewer viewer(24 * 7, 15);
         viewer.render(grid, simulator.getColony(), simulator.getCurrentHour());
         simulator.run(&viewer);
 #endif

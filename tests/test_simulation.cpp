@@ -332,3 +332,32 @@ TEST(SimulatorTest, FastViewerNeverStepsPastTheEnd) {
     }
     std::remove(logPath.c_str());
 }
+
+
+TEST(ConsoleViewerTest, ReportsColonyStateAndDrawsMapAroundTheNest) {
+    SimulationConfig config;
+    Grid grid(7, 7);
+    grid.setCell(Position(4, 3), Cell(CellType::OBSTACLE));
+    Cell food(CellType::FOOD);
+    food.addFoodAmount(5.0);
+    grid.setCell(Position(2, 3), food);
+    Colony colony(Position(3, 3), 2.0);
+    colony.initialize(grid, config);
+    colony.spawnAnt(AntRole::SOLDIER, Position(3, 2), 100, config);
+    colony.spawnSlaver(Position(3, 4), 100);
+
+    std::ostringstream output;
+    ConsoleViewer viewer(24, 1, output);
+    viewer.render(grid, colony, 24);
+    viewer.render(grid, colony, 24);
+    viewer.render(grid, colony, 30);
+
+    const std::string text = output.str();
+    EXPECT_NE(text.find("Grille 7x7"), std::string::npos);
+    EXPECT_NE(text.find("[Jour 1 | Heure 24] Reine vivante | Population 2"), std::string::npos);
+    EXPECT_NE(text.find("soldats 1"), std::string::npos);
+    EXPECT_NE(text.find("Nourriture 2.000"), std::string::npos);
+    EXPECT_NE(text.find("Esclavagistes 1"), std::string::npos);
+    EXPECT_NE(text.find("-----\n| s |\n|*Q#|\n| X |\n-----\n"), std::string::npos);
+    EXPECT_EQ(text.find("[Jour 1", text.find("[Jour 1") + 1), std::string::npos);
+}

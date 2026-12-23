@@ -1,34 +1,149 @@
 #include "renderer.hpp"
 
 #include <array>
-#include <iostream>
+#include <iomanip>
 
-ConsoleViewer::ConsoleViewer(int renderEveryNHours) : renderEveryNHours_(renderEveryNHours > 0 ? renderEveryNHours : 1) {}
+#include "../models/ants/ant.hpp"
+#include "../models/ants/slaver.hpp"
 
-void ConsoleViewer::render(const Grid& grid, const Colony&, int currentHour) {
+namespace {
+
+char cellSymbol(const Cell& cell) {
+    switch (cell.getType()) {
+        case CellType::OBSTACLE:
+            return '#';
+        case CellType::FOOD:
+            return '*';
+        case CellType::COLONY:
+            return 'N';
+        case CellType::EMPTY:
+            break;
+    }
+    return cell.isExplored() ? '.' : ' ';
+}
+
+char antSymbol(AntRole role) {
+    switch (role) {
+        case AntRole::QUEEN:
+            return 'Q';
+        case AntRole::WORKER:
+            return 'o';
+        case AntRole::SCOUT:
+            return 'e';
+        case AntRole::SOLDIER:
+            return 's';
+        case AntRole::SLAVER:
+            return 'X';
+    }
+    return '?';
+}
+
+}
+
+ConsoleViewer::ConsoleViewer(int renderEveryNHours, int mapRadius, std::ostream& out)
+    : renderEveryNHours_(renderEveryNHours > 0 ? renderEveryNHours : 1),
+      mapRadius_(mapRadius > 0 ? mapRadius : 0),
+      out_(out) {}
+
+void ConsoleViewer::render(const Grid& grid, const Colony& colony, int currentHour) {
     if (currentHour % renderEveryNHours_ != 0 || lastRenderedHour_ == currentHour) {
         return;
     }
     lastRenderedHour_ = currentHour;
 
-    std::cout << "[Heure " << currentHour << " | Jour " << (currentHour / 24) << "] Grille " << grid.getWidth() << "x" << grid.getHeight() << std::endl;
     if (!initialSummaryPrinted_) {
-        std::array<std::size_t, 4> counts{};
-        double food = 0.0;
-        for (int y = 0; y < grid.getHeight(); ++y) {
-            for (int x = 0; x < grid.getWidth(); ++x) {
-                const auto& cell = grid.getCell(Position(x, y));
-                ++counts[static_cast<std::size_t>(cell.getType())];
-                food += cell.getFoodAmount();
-            }
-        }
-        std::cout << "Cases initiales : vides=" << counts[static_cast<std::size_t>(CellType::EMPTY)]
-                  << ", nourriture=" << counts[static_cast<std::size_t>(CellType::FOOD)]
-                  << ", nid=" << counts[static_cast<std::size_t>(CellType::COLONY)]
-                  << ", obstacles=" << counts[static_cast<std::size_t>(CellType::OBSTACLE)]
-                  << " | Nourriture initiale=" << food << std::endl;
+        printInitialSummary(grid);
         initialSummaryPrinted_ = true;
     }
+    printReport(grid, colony, currentHour);
+    if (mapRadius_ > 0) {
+        printMap(grid, colony);
+    }
+}
+
+void ConsoleViewer::printInitialSummary(const Grid& grid) {
+    std::array<std::size_t, 4> counts{};
+    double food = 0.0;
+    for (int y = 0; y < grid.getHeight(); ++y) {
+        for (int x = 0; x < grid.getWidth(); ++x) {
+            const auto& cell = grid.getCell(Position(x, y));
+            ++counts[static_cast<std::size_t>(cell.getType())];
+            food += cell.getFoodAmount();
+        }
+    }
+    out_ << "Grille " << grid.getWidth() << "x" << grid.getHeight()
+         << " | Cases initiales : vides=" << counts[static_cast<std::size_t>(CellType::EMPTY)]
+         << ", nourriture=" << counts[static_cast<std::size_t>(CellType::FOOD)]
+         << ", nid=" << counts[static_cast<std::size_t>(CellType::COLONY)]
+         << ", obstacles=" << counts[static_cast<std::size_t>(CellType::OBSTACLE)]
+         << " | Nourriture initiale=" << food << std::endl;
+}
+
+void ConsoleViewer::printReport(const Grid& grid, const Colony& colony, int currentHour) {
+    int explored = 0;
+    for (int y = 0; y < grid.getHeight(); ++y) {
+        for (int x = 0; x < grid.getWidth(); ++x) {
+            explored += grid.getCell(Position(x, y)).isExplored();
+        }
+    }
+    const ColonyStats& stats = colony.getStats();
+    out_ << "[Jour " << currentHour / colony.getConfig().hoursPerDay << " | Heure " << currentHour << "] "
+         << (colony.isQueenAlive() ? "Reine vivante" : "Reine morte")
+         << " | Population " << colony.getTotalPopulation()
+         << " (ouvrieres " << colony.getWorkerCount(WorkerStage::MINOR)
+         << "+" << colony.getWorkerCount(WorkerStage::MAJOR)
+         << ", eclaireurs " << colony.getCountByRole(AntRole::SCOUT)
+         << ", soldats " << colony.getCountByRole(AntRole::SOLDIER) << ")"
+         << " | Nourriture " << std::fixed << std::setprecision(3) << colony.getFoodStock()
+         << " (rapportee " << std::setprecision(0) << stats.foodCollected << ")"
+         << std::defaultfloat << std::setprecision(6)
+         << " | Esclavagistes " << colony.getCountByRole(AntRole::SLAVER)
+         << " (tues " << stats.slaversKilled << ", larves volees " << stats.larvaeStolen
+         << ", sauvees " << stats.larvaeRescued << ")"
+         << " | Explorees " << explored << std::endl;
+}
+
+void ConsoleViewer::printMap(const Grid& grid, const Colony& colony) {
+    const Position& center = colony.getCenter();
+    const int size = 2 * mapRadius_ + 1;
+    std::vector<std::string> rows(size, std::string(size, ' '));
+    const auto toLocal = [&](const Position& pos, int& row, int& column) {
+        column = pos.getX() - center.getX() + mapRadius_;
+        row = pos.getY() - center.getY() + mapRadius_;
+        return row >= 0 && row < size && column >= 0 && column < size;
+    };
+
+    for (int row = 0; row < size; ++row) {
+        for (int column = 0; column < size; ++column) {
+            const Position pos(center.getX() + column - mapRadius_, center.getY() + row - mapRadius_);
+            if (grid.isValidPosition(pos)) {
+                rows[row][column] = cellSymbol(grid.getCell(pos));
+            }
+        }
+    }
+
+    int row = 0;
+    int column = 0;
+    for (const auto& ant : colony.getMembers()) {
+        if (ant->isAlive() && toLocal(ant->getPosition(), row, column)) {
+            rows[row][column] = antSymbol(ant->getRole());
+        }
+    }
+    for (const auto& slaver : colony.getIntruders()) {
+        if (slaver->isAlive() && toLocal(slaver->getPosition(), row, column)) {
+            rows[row][column] = antSymbol(AntRole::SLAVER);
+        }
+    }
+    if (colony.isQueenAlive() && toLocal(center, row, column)) {
+        rows[row][column] = antSymbol(AntRole::QUEEN);
+    }
+
+    const std::string border(size + 2, '-');
+    out_ << border << std::endl;
+    for (const std::string& line : rows) {
+        out_ << '|' << line << '|' << std::endl;
+    }
+    out_ << border << std::endl;
 }
 
 #ifdef USE_SFML
