@@ -114,6 +114,7 @@ bool Ant::moveTo(Grid& grid, const Position& next) {
         grid.removeOccupant(pos);
     }
     grid.addOccupant(next);
+    grid.recordPassage(next);
     pos = next;
 
     if (isHomeCell(grid, next)) {

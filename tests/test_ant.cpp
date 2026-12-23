@@ -122,6 +122,8 @@ TEST(AntTest, MoveRespectsObstaclesCapacityAndResetsPathAtHome) {
     EXPECT_TRUE(ant.move(grid, Position(1, 1)));
     EXPECT_EQ(grid.getOccupancy(Position(0, 0)), 0);
     EXPECT_EQ(grid.getOccupancy(Position(1, 1)), 1);
+    EXPECT_EQ(grid.getTraffic(Position(1, 1)), 1);
+    EXPECT_EQ(grid.getTraffic(Position(0, 1)), 0);
     EXPECT_EQ(ant.getPathMemory().size(), 2u);
 
     EXPECT_TRUE(ant.move(grid, Position(2, 2)));

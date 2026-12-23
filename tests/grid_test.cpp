@@ -333,3 +333,21 @@ TEST(GridTests, PositionsAreOrderedRowByRow)
     EXPECT_EQ(std::vector<Position>(positions.begin(), positions.end()), expected);
     EXPECT_FALSE(Position(1, 1) < Position(1, 1));
 }
+
+TEST(GridTests, TrafficCountsPassagesAndKeepsTheMaximum)
+{
+    Grid grid(3, 3);
+    EXPECT_EQ(grid.getMaxTraffic(), 0);
+    grid.recordPassage(Position(1, 1));
+    grid.recordPassage(Position(1, 1));
+    grid.recordPassage(Position(0, 2));
+    EXPECT_EQ(grid.getTraffic(Position(1, 1)), 2);
+    EXPECT_EQ(grid.getTraffic(Position(0, 2)), 1);
+    EXPECT_EQ(grid.getTraffic(Position(2, 2)), 0);
+    EXPECT_EQ(grid.getMaxTraffic(), 2);
+    EXPECT_THROW(grid.recordPassage(Position(3, 3)), std::out_of_range);
+
+    grid.setWidth(5);
+    EXPECT_EQ(grid.getMaxTraffic(), 0);
+    EXPECT_EQ(grid.getTraffic(Position(1, 1)), 0);
+}

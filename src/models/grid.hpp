@@ -21,6 +21,8 @@ private:
     double diffusionRate;
     std::vector<double> pheromoneBuffer;
     std::vector<int> occupancy;
+    std::vector<int> traffic;
+    int maxTraffic = 0;
 
     std::size_t indexOf(const Position& pos) const;
 
@@ -59,6 +61,10 @@ public:
     void addOccupant(const Position& pos);
     void removeOccupant(const Position& pos);
     void clearOccupancy();
+
+    int getTraffic(const Position& pos) const;
+    int getMaxTraffic() const;
+    void recordPassage(const Position& pos);
 };
 
 #endif
