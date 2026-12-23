@@ -19,7 +19,7 @@ std::string readAllFile(const std::string& path) {
 
 class CustomViewer : public IViewer {
 public:
-    void render(const Grid&, int) override {
+    void render(const Grid&, const Colony&, int) override {
         ++renderCount;
         if (stopAfterRenders > 0 && renderCount >= stopAfterRenders) {
             open = false;
@@ -61,10 +61,11 @@ TEST(EvolutionLoggerTest, ThrowsWhenLogFileCannotBeOpened) {
 TEST(ConsoleViewerTest, IsOpenByDefaultAndRespectsPeriod) {
     ConsoleViewer viewer(24);
     const Grid grid(5, 5);
+    const Colony colony(Position(2, 2), 2.0);
 
     EXPECT_TRUE(viewer.isOpen());
-    EXPECT_NO_THROW(viewer.render(grid, 12));
-    EXPECT_NO_THROW(viewer.render(grid, 24));
+    EXPECT_NO_THROW(viewer.render(grid, colony, 12));
+    EXPECT_NO_THROW(viewer.render(grid, colony, 24));
 }
 
 TEST(SimulatorTest, StepHourAdvancesTimeAndLogs) {

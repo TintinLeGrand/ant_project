@@ -12,7 +12,7 @@
 class IViewer {
 public:
     virtual ~IViewer() = default;
-    virtual void render(const Grid& grid, int currentHour) = 0;
+    virtual void render(const Grid& grid, const Colony& colony, int currentHour) = 0;
     virtual bool isOpen() const = 0;
 };
 

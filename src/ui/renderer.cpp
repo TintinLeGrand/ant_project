@@ -5,7 +5,7 @@
 
 ConsoleViewer::ConsoleViewer(int renderEveryNHours) : renderEveryNHours_(renderEveryNHours > 0 ? renderEveryNHours : 1) {}
 
-void ConsoleViewer::render(const Grid& grid, int currentHour) {
+void ConsoleViewer::render(const Grid& grid, const Colony&, int currentHour) {
     if (currentHour % renderEveryNHours_ != 0 || lastRenderedHour_ == currentHour) {
         return;
     }
@@ -229,7 +229,7 @@ void SfmlViewer::processEvents() {
     }
 }
 
-void SfmlViewer::render(const Grid& grid, int currentHour) {
+void SfmlViewer::render(const Grid& grid, const Colony&, int currentHour) {
     processEvents();
     if (!window_.isOpen()) {
         return;

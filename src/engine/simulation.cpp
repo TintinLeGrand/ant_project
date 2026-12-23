@@ -135,7 +135,7 @@ void Simulator::run(IViewer* viewer) {
            (viewer == nullptr || viewer->isOpen())) {
         stepHour();
         if (viewer != nullptr) {
-            viewer->render(grid_, currentHour_);
+            viewer->render(grid_, colony_, currentHour_);
         }
     }
 }

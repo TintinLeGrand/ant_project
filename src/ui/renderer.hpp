@@ -10,7 +10,7 @@ class ConsoleViewer : public IViewer {
     public:
         explicit ConsoleViewer(int renderEveryNHours = 24);
 
-        void render(const Grid& grid, int currentHour) override;
+        void render(const Grid& grid, const Colony& colony, int currentHour) override;
 
         bool isOpen() const override { 
             return open_; 
@@ -34,7 +34,7 @@ class SfmlViewer : public IViewer {
     public:
         SfmlViewer(int gridWidth, int gridHeight, int cellSize = 8);
 
-        void render(const Grid& grid, int currentHour) override;
+        void render(const Grid& grid, const Colony& colony, int currentHour) override;
 
         bool isOpen() const override {
             return window_.isOpen();
