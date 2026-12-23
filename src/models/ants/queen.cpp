@@ -1,5 +1,7 @@
 #include "models/ants/queen.hpp"
 
+#include <random>
+
 #include "config.hpp"
 #include "models/colony.hpp"
 
@@ -21,11 +23,27 @@ void Queen::notifyAttacked() {
 
 void Queen::resetDailyCounters() {
     attackedToday = false;
-    birthsToday = 0;
 }
 
 bool Queen::isAttackedToday() const {
     return attackedToday;
+}
+
+AntRole Queen::chooseBirthRole(const SimulationConfig& config) {
+    if (!firstBornDone) {
+        firstBornDone = true;
+        return AntRole::SCOUT;
+    }
+
+    std::uniform_real_distribution<double> dist(0.0, 1.0);
+    const double r = dist(randomGenerator());
+    if (r < config.workerBirthProbability) {
+        return AntRole::WORKER;
+    }
+    if (r < config.workerBirthProbability + config.soldierBirthProbability) {
+        return AntRole::SOLDIER;
+    }
+    return AntRole::SCOUT;
 }
 
 double Queen::getDailyRation(const SimulationConfig& config) const {

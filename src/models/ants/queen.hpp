@@ -13,13 +13,13 @@ public:
     void notifyAttacked();
     void resetDailyCounters();
     bool isAttackedToday() const;
+    AntRole chooseBirthRole(const SimulationConfig& config);
 
 protected:
     double getDailyRation(const SimulationConfig& config) const override;
 
 private:
     bool attackedToday = false;
-    int birthsToday = 0;
     bool firstBornDone = false;
 };
 

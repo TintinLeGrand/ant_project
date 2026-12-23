@@ -51,6 +51,7 @@ public:
 
 private:
     void rebuildOccupancy(Grid& grid) const;
+    Position findBirthCell(const Grid& grid) const;
     void resolveFights(const SimulationConfig& config);
 
     SimulationConfig config_;

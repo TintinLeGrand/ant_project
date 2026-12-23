@@ -241,35 +241,33 @@ void Colony::stepAll(Grid& grid, const SimulationConfig& config, int currentHour
                        }),
         intruders_.end());
 
-    if (currentHour % config.hoursPerDay == 0 && queen_ != nullptr && queen_->isAlive()) {
-        std::mt19937& rng = Ant::randomGenerator();
-        std::uniform_real_distribution<double> dist(0.0, 1.0);
-
+    if (currentHour % config.hoursPerDay == 0 && isQueenAlive()) {
         const int antMaxAgeHours = config.antLifespanYears * config.daysPerYear * config.hoursPerDay;
-        const int birthsCount = queen_->isAttackedToday() ? 0 : (2 + pendingLarvaeBonus_);
+        // L'agression prive la colonie des naissances du jour ; les larves sauvées éclosent malgré tout.
+        const int birthsCount = (queen_->isAttackedToday() ? 0 : config.birthsPerDay) + pendingLarvaeBonus_;
         pendingLarvaeBonus_ = 0;
 
         for (int i = 0; i < birthsCount; ++i) {
-            AntRole role = AntRole::WORKER;
-            if (nextAntId_ == 1) {
-                role = AntRole::SCOUT;
-            } else {
-                const double r = dist(rng);
-                if (r < 0.80) {
-                    role = AntRole::WORKER;
-                } else if (r < 0.95) {
-                    role = AntRole::SOLDIER;
-                } else {
-                    role = AntRole::SCOUT;
-                }
+            const Position birthPlace = findBirthCell(grid);
+            spawnAnt(queen_->chooseBirthRole(config), birthPlace, antMaxAgeHours, config);
+            if (grid.isValidPosition(birthPlace)) {
+                grid.addOccupant(birthPlace);
             }
-            spawnAnt(role, center_, antMaxAgeHours, config);
         }
 
         queen_->resetDailyCounters();
     }
 
     updateExpansion(grid, config.colonyExpansionThreshold);
+}
+
+Position Colony::findBirthCell(const Grid& grid) const {
+    for (const Position& cell : colonyCells_) {
+        if (grid.hasRoom(cell)) {
+            return cell;
+        }
+    }
+    return center_;
 }
 
 void Colony::rebuildOccupancy(Grid& grid) const {
