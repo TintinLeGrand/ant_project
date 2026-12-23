@@ -272,3 +272,37 @@ TEST(GridTests, GridUpdatePheromonesTests)
     EXPECT_NEAR(grid.getCell(Position(1, 1)).getPheromoneLevel(), 64.0 / 3.0, 1e-12);
     EXPECT_NEAR(grid.getCell(Position(0, 0)).getPheromoneLevel(), 8.0 / 3.0, 1e-12);
 }
+
+TEST(GridTests, OccupancyRespectsCellCapacities)
+{
+    SimulationConfig config;
+    config.maxCellCapacity = 2;
+    config.maxColonyCellCapacity = 3;
+    Grid grid(3, 3, config);
+    const Position empty(0, 0);
+    const Position nest(1, 1);
+    const Position obstacle(2, 2);
+    grid.setCell(nest, Cell(CellType::COLONY));
+    grid.setCell(obstacle, Cell(CellType::OBSTACLE));
+
+    EXPECT_FALSE(grid.hasRoom(obstacle));
+    EXPECT_FALSE(grid.hasRoom(Position(-1, 0)));
+    for (int count = 0; count < 2; ++count)
+    {
+        EXPECT_TRUE(grid.hasRoom(empty));
+        grid.addOccupant(empty);
+    }
+    EXPECT_FALSE(grid.hasRoom(empty));
+    for (int count = 0; count < 3; ++count)
+        grid.addOccupant(nest);
+    EXPECT_FALSE(grid.hasRoom(nest));
+    EXPECT_EQ(grid.getOccupancy(nest), 3);
+
+    grid.removeOccupant(empty);
+    EXPECT_TRUE(grid.hasRoom(empty));
+    grid.clearOccupancy();
+    EXPECT_EQ(grid.getOccupancy(nest), 0);
+    grid.removeOccupant(nest);
+    EXPECT_EQ(grid.getOccupancy(nest), 0);
+    EXPECT_THROW(grid.addOccupant(Position(3, 0)), std::out_of_range);
+}
