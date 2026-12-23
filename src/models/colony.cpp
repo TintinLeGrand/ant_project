@@ -34,6 +34,7 @@ void Colony::initialize(Grid& grid, const SimulationConfig& config) {
     intruders_.clear();
     pendingLarvaeBonus_ = 0;
     nextAntId_ = 1;
+    stats_ = ColonyStats{};
 
     if (grid.isValidPosition(center_)) {
         grid.getCell(center_).setType(CellType::COLONY);
@@ -59,6 +60,7 @@ double Colony::getFoodStock() const {
 void Colony::depositFood(double amount) {
     if (amount > 0.0) {
         foodStock_ += amount;
+        stats_.foodCollected += amount;
     }
 }
 
@@ -118,6 +120,12 @@ void Colony::notifyQueenAttacked() {
     }
 }
 
+void Colony::recordLarvaeStolen(int count) {
+    if (count > 0) {
+        stats_.larvaeStolen += count;
+    }
+}
+
 void Colony::resolveFights(const SimulationConfig& config) {
     std::uniform_real_distribution<double> chance(0.0, 1.0);
     for (const auto& ant : members_) {
@@ -132,6 +140,7 @@ void Colony::resolveFights(const SimulationConfig& config) {
             });
         if (target != intruders_.end() && chance(Ant::randomGenerator()) < config.soldierKillProbability) {
             soldier->fightSlaver(**target, *this);
+            ++stats_.slaversKilled;
         }
     }
 }
@@ -139,6 +148,7 @@ void Colony::resolveFights(const SimulationConfig& config) {
 void Colony::rescueLarvae(int count) {
     if (count > 0) {
         pendingLarvaeBonus_ += count;
+        stats_.larvaeRescued += count;
     }
 }
 
@@ -227,17 +237,30 @@ void Colony::stepAll(Grid& grid, const SimulationConfig& config, int currentHour
 
     resolveFights(config);
 
+    const int maxHungerDays = config.colonyMaxHungerDays;
     members_.erase(
         std::remove_if(members_.begin(), members_.end(),
-                       [](const std::unique_ptr<Ant>& ant) {
-                           return ant == nullptr || !ant->isAlive();
+                       [this, maxHungerDays](const std::unique_ptr<Ant>& ant) {
+                           if (ant != nullptr && ant->isAlive()) {
+                               return false;
+                           }
+                           if (ant != nullptr && ant->getDaysWithoutFood() >= maxHungerDays) {
+                               ++stats_.starvedAnts;
+                           }
+                           return true;
                        }),
         members_.end());
 
     intruders_.erase(
         std::remove_if(intruders_.begin(), intruders_.end(),
-                       [](const std::unique_ptr<Slaver>& slaver) {
-                           return slaver == nullptr || !slaver->isAlive();
+                       [this](const std::unique_ptr<Slaver>& slaver) {
+                           if (slaver != nullptr && slaver->isAlive()) {
+                               return false;
+                           }
+                           if (slaver != nullptr && slaver->hasEscaped()) {
+                               ++stats_.slaversEscaped;
+                           }
+                           return true;
                        }),
         intruders_.end());
 
@@ -250,6 +273,7 @@ void Colony::stepAll(Grid& grid, const SimulationConfig& config, int currentHour
         for (int i = 0; i < birthsCount; ++i) {
             const Position birthPlace = findBirthCell(grid);
             spawnAnt(queen_->chooseBirthRole(config), birthPlace, antMaxAgeHours, config);
+            ++stats_.births;
             if (grid.isValidPosition(birthPlace)) {
                 grid.addOccupant(birthPlace);
             }
@@ -318,6 +342,27 @@ size_t Colony::getCountByRole(AntRole role) const {
         }
     }
     return count;
+}
+
+size_t Colony::getWorkerCount(WorkerStage stage) const {
+    return std::count_if(members_.begin(), members_.end(),
+        [stage](const std::unique_ptr<Ant>& ant) {
+            const auto* worker = dynamic_cast<const Worker*>(ant.get());
+            return worker != nullptr && worker->isAlive() && worker->getRole() == AntRole::WORKER &&
+                worker->getStage() == stage;
+        });
+}
+
+size_t Colony::getCarryingWorkerCount() const {
+    return std::count_if(members_.begin(), members_.end(),
+        [](const std::unique_ptr<Ant>& ant) {
+            const auto* worker = dynamic_cast<const Worker*>(ant.get());
+            return worker != nullptr && worker->isAlive() && worker->isCarryingFood();
+        });
+}
+
+const ColonyStats& Colony::getStats() const {
+    return stats_;
 }
 
 const std::vector<Position>& Colony::getColonyCells() const {

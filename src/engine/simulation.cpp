@@ -65,8 +65,7 @@ Simulator::Simulator(const SimulationConfig& config, const std::string& logPath)
     colony_.initialize(grid_, config_);
     nextSlaverHour_ = computeNextSlaverHour();
     logger_.writeHeader();
-    logger_.logStep(0, static_cast<int>(colony_.getTotalPopulation()), colony_.getFoodStock(), 0.0,
-                    config_.hoursPerDay);
+    logger_.logStep(makeRecord(), config_.hoursPerDay);
 }
 
 int Simulator::computeNextSlaverHour() const {
@@ -96,15 +95,38 @@ void Simulator::stepHour() {
         nextSlaverHour_ = computeNextSlaverHour();
     }
     grid_.updatePheromones();
+    logger_.logStep(makeRecord(), config_.hoursPerDay);
+}
 
-    double totalPheromones = 0.0;
+EvolutionRecord Simulator::makeRecord() const {
+    EvolutionRecord record;
+    record.hour = currentHour_;
+    record.population = static_cast<int>(colony_.getTotalPopulation());
+    record.foodStock = colony_.getFoodStock();
     for (int y = 0; y < grid_.getHeight(); ++y) {
         for (int x = 0; x < grid_.getWidth(); ++x) {
-            totalPheromones += grid_.getCell(Position(x, y)).getPheromoneLevel();
+            const Cell& cell = grid_.getCell(Position(x, y));
+            record.totalPheromones += cell.getPheromoneLevel();
+            record.exploredCells += cell.isExplored();
         }
     }
-    logger_.logStep(currentHour_, static_cast<int>(colony_.getTotalPopulation()),
-                    colony_.getFoodStock(), totalPheromones, config_.hoursPerDay);
+    record.minorWorkers = static_cast<int>(colony_.getWorkerCount(WorkerStage::MINOR));
+    record.majorWorkers = static_cast<int>(colony_.getWorkerCount(WorkerStage::MAJOR));
+    record.scouts = static_cast<int>(colony_.getCountByRole(AntRole::SCOUT));
+    record.soldiers = static_cast<int>(colony_.getCountByRole(AntRole::SOLDIER));
+    record.slavers = static_cast<int>(colony_.getCountByRole(AntRole::SLAVER));
+    record.nestCells = static_cast<int>(colony_.getColonyCells().size());
+    record.carryingWorkers = static_cast<int>(colony_.getCarryingWorkerCount());
+
+    const ColonyStats& stats = colony_.getStats();
+    record.births = stats.births;
+    record.larvaeStolen = stats.larvaeStolen;
+    record.larvaeRescued = stats.larvaeRescued;
+    record.slaversKilled = stats.slaversKilled;
+    record.slaversEscaped = stats.slaversEscaped;
+    record.starvedAnts = stats.starvedAnts;
+    record.foodCollected = stats.foodCollected;
+    return record;
 }
 
 void Simulator::run(IViewer* viewer) {

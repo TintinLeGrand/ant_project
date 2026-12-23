@@ -38,7 +38,9 @@ void Slaver::step(Grid& grid, Colony& colony) {
     moveToward(grid, colonyCenter, false);
     if (pos == colonyCenter) {
         colony.notifyQueenAttacked();
-        captureLarvae(colony.getConfig().larvaeStolenPerAttack);
+        const int stolen = colony.getConfig().larvaeStolenPerAttack;
+        captureLarvae(stolen);
+        colony.recordLarvaeStolen(stolen);
     }
 }
 
