@@ -1,5 +1,8 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <cstdlib>
+
 #include "models/ants/ant_role.hpp"
 #include "models/ants/queen.hpp"
 #include "models/ants/scout.hpp"
@@ -448,11 +451,81 @@ TEST(SoldierTest, ReturnsTowardCenterEveryHundredDays) {
         }
     }
 
-    for (int h = 0; h < 100 * 24; ++h) {
+    for (int h = 0; h < 100 * 24 - 1; ++h) {
         soldier.step(grid, colony);
+        EXPECT_FALSE(soldier.isReturningToCenter());
     }
 
-    EXPECT_EQ(soldier.getPosition(), center);
+    soldier.step(grid, colony);
+    EXPECT_TRUE(soldier.isReturningToCenter() || soldier.getPosition() == center);
+    for (int h = 0; h < 30 && soldier.isReturningToCenter(); ++h) {
+        const Position before = soldier.getPosition();
+        soldier.step(grid, colony);
+        EXPECT_LE(std::max(std::abs(soldier.getPosition().getX() - center.getX()),
+                           std::abs(soldier.getPosition().getY() - center.getY())),
+                  std::max(std::abs(before.getX() - center.getX()),
+                           std::abs(before.getY() - center.getY())));
+    }
+    EXPECT_FALSE(soldier.isReturningToCenter());
+}
+
+TEST(SoldierTest, ChasesAdjacentSlaver) {
+    const Position center{5, 5};
+    Grid grid = exploredGrid(11, 11, center);
+    Colony colony(center, 10.0);
+    colony.spawnSlaver(Position(7, 7), 8760);
+    Soldier soldier(1, Position(6, 6), center, 8760);
+
+    soldier.step(grid, colony);
+    EXPECT_EQ(soldier.getPosition(), Position(7, 7));
+}
+
+TEST(ColonyFightTest, SoldierKillsRaiderAndRescuesLarvae) {
+    const Position center{5, 5};
+    Grid grid = exploredGrid(11, 11, center);
+    SimulationConfig config;
+    config.soldierKillProbability = 1.0;
+    Colony colony(center, 10.0);
+    colony.initialize(grid, config);
+    colony.spawnAnt(AntRole::SOLDIER, center, 8760, config);
+    colony.spawnSlaver(Position(6, 5), 8760);
+
+    colony.stepAll(grid, config, 1);
+
+    EXPECT_EQ(colony.getCountByRole(AntRole::SLAVER), 0u);
+    EXPECT_EQ(colony.getPendingLarvaeBonus(), config.larvaeStolenPerAttack);
+}
+
+TEST(ColonyFightTest, SoldierKillsOnlyOneRaiderPerTurn) {
+    const Position center{5, 5};
+    Grid grid = exploredGrid(11, 11, center);
+    SimulationConfig config;
+    config.soldierKillProbability = 1.0;
+    Colony colony(center, 10.0);
+    colony.initialize(grid, config);
+    colony.spawnAnt(AntRole::SOLDIER, center, 8760, config);
+    colony.spawnSlaver(Position(6, 5), 8760);
+    colony.spawnSlaver(Position(4, 5), 8760);
+
+    colony.stepAll(grid, config, 1);
+    EXPECT_EQ(colony.getCountByRole(AntRole::SLAVER), 1u);
+    colony.stepAll(grid, config, 2);
+    EXPECT_EQ(colony.getCountByRole(AntRole::SLAVER), 0u);
+}
+
+TEST(ColonyFightTest, FailedAttemptLeavesRaiderAlive) {
+    const Position center{5, 5};
+    Grid grid = exploredGrid(11, 11, center);
+    SimulationConfig config;
+    config.soldierKillProbability = 0.0;
+    Colony colony(center, 10.0);
+    colony.initialize(grid, config);
+    colony.spawnAnt(AntRole::SOLDIER, center, 8760, config);
+    colony.spawnSlaver(Position(6, 5), 8760);
+
+    colony.stepAll(grid, config, 1);
+    EXPECT_EQ(colony.getCountByRole(AntRole::SLAVER), 1u);
+    EXPECT_EQ(colony.getPendingLarvaeBonus(), 0);
 }
 
 TEST(SlaverTest, InitializesAsSlaverAtEntryCornerWithoutLarvae) {
@@ -506,6 +579,58 @@ TEST(SlaverTest, AttacksQueenAndStealsLarvaeAtColonyCenter) {
     EXPECT_EQ(slaver.getPosition(), center);
     EXPECT_GT(slaver.getStolenLarvae(), 0);
     EXPECT_TRUE(slaver.isReturning());
+}
+
+TEST(SlaverTest, AttackPreventsBirthsAtTheEndOfTheDay) {
+    const Position center{5, 5};
+    Grid grid = exploredGrid(11, 11, center);
+    SimulationConfig config;
+    Colony colony(center, 10.0);
+    colony.initialize(grid, config);
+    colony.spawnSlaver(Position(6, 6), 8760);
+
+    for (int hour = 1; hour <= config.hoursPerDay; ++hour) {
+        colony.stepAll(grid, config, hour);
+    }
+    EXPECT_EQ(colony.getTotalPopulation(), 1u);
+
+    for (int hour = config.hoursPerDay + 1; hour <= 2 * config.hoursPerDay; ++hour) {
+        colony.stepAll(grid, config, hour);
+    }
+    EXPECT_EQ(colony.getTotalPopulation(), 3u);
+}
+
+TEST(SlaverTest, StealsColonyFoodInsideTheNest) {
+    const Position center{1, 1};
+    Grid grid = exploredGrid(3, 3, center);
+    Colony colony(center, 1.0);
+    Slaver slaver(1, center, Position(10, 10), 8760);
+
+    for (int h = 0; h < 24; ++h) {
+        slaver.step(grid, colony);
+        slaver.setPosition(center);
+    }
+    EXPECT_DOUBLE_EQ(colony.getFoodStock(), 0.999);
+    EXPECT_EQ(slaver.getDaysWithoutFood(), 0);
+}
+
+TEST(SlaverTest, EscapesWithLarvaeThroughItsEntryCorner) {
+    const Position center{3, 3};
+    const Position corner{0, 0};
+    Grid grid(7, 7);
+    Colony colony(center, 10.0);
+    Slaver slaver(1, corner, center, 8760);
+
+    for (int h = 0; h < 3; ++h) {
+        slaver.step(grid, colony);
+    }
+    ASSERT_TRUE(slaver.isReturning());
+    for (int h = 0; h < 3; ++h) {
+        slaver.step(grid, colony);
+    }
+    EXPECT_FALSE(slaver.isAlive());
+    EXPECT_TRUE(slaver.hasEscaped());
+    EXPECT_EQ(slaver.getStolenLarvae(), 2);
 }
 
 TEST(SlaverTest, ReturnsTowardCornerWhenCarryingLarvae) {

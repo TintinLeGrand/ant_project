@@ -35,6 +35,7 @@ public:
     void spawnAnt(AntRole role, const Position& pos, int maxAgeHours, const SimulationConfig& config);
     void spawnSlaver(const Position& corner, int maxAgeHours);
     void rescueLarvae(int count);
+    void notifyQueenAttacked();
 
     void updateExpansion(Grid& grid, int expansionThreshold);
     void stepAll(Grid& grid, const SimulationConfig& config, int currentHour);
@@ -50,6 +51,7 @@ public:
 
 private:
     void rebuildOccupancy(Grid& grid) const;
+    void resolveFights(const SimulationConfig& config);
 
     SimulationConfig config_;
     Position center_;

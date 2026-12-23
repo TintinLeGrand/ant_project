@@ -97,7 +97,8 @@ void Colony::spawnAnt(AntRole role, const Position& pos, int maxAgeHours, const 
             break;
         }
         case AntRole::SOLDIER: {
-            members_.push_back(std::make_unique<Soldier>(id, pos, center_, maxAgeHours));
+            members_.push_back(std::make_unique<Soldier>(
+                id, pos, center_, maxAgeHours, config.soldierPatrolDays * config.hoursPerDay));
             break;
         }
         case AntRole::SLAVER: {
@@ -109,6 +110,30 @@ void Colony::spawnAnt(AntRole role, const Position& pos, int maxAgeHours, const 
 
 void Colony::spawnSlaver(const Position& corner, int maxAgeHours) {
     intruders_.push_back(std::make_unique<Slaver>(nextAntId_++, corner, center_, maxAgeHours));
+}
+
+void Colony::notifyQueenAttacked() {
+    if (isQueenAlive()) {
+        queen_->notifyAttacked();
+    }
+}
+
+void Colony::resolveFights(const SimulationConfig& config) {
+    std::uniform_real_distribution<double> chance(0.0, 1.0);
+    for (const auto& ant : members_) {
+        auto* soldier = dynamic_cast<Soldier*>(ant.get());
+        if (soldier == nullptr || !soldier->isAlive()) {
+            continue;
+        }
+        // Un soldat ne peut tenter de tuer qu'un seul esclavagiste par tour.
+        const auto target = std::find_if(intruders_.begin(), intruders_.end(),
+            [soldier](const std::unique_ptr<Slaver>& slaver) {
+                return slaver->isAlive() && slaver->getPosition() == soldier->getPosition();
+            });
+        if (target != intruders_.end() && chance(Ant::randomGenerator()) < config.soldierKillProbability) {
+            soldier->fightSlaver(**target, *this);
+        }
+    }
 }
 
 void Colony::rescueLarvae(int count) {
@@ -187,17 +212,20 @@ void Colony::stepAll(Grid& grid, const SimulationConfig& config, int currentHour
         queen_->step(grid, *this);
     }
 
+    // Les esclavagistes bougent d'abord : les soldats réagissent à leur position du tour.
+    for (const auto& slaver : intruders_) {
+        if (slaver != nullptr && slaver->isAlive()) {
+            slaver->step(grid, *this);
+        }
+    }
+
     for (const auto& ant : members_) {
         if (ant != nullptr && ant->isAlive()) {
             ant->step(grid, *this);
         }
     }
 
-    for (const auto& slaver : intruders_) {
-        if (slaver != nullptr && slaver->isAlive()) {
-            slaver->step(grid, *this);
-        }
-    }
+    resolveFights(config);
 
     members_.erase(
         std::remove_if(members_.begin(), members_.end(),

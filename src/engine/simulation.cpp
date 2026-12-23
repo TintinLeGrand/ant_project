@@ -1,5 +1,6 @@
 #include "simulation.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <limits>
@@ -9,6 +10,22 @@
 #include "../models/ants/ant.hpp"
 
 namespace {
+// Un coin occupé par un obstacle est remplacé par la case libre la plus proche.
+Position entryPointNear(const Grid& grid, const Position& corner) {
+    const int maxRadius = std::max(grid.getWidth(), grid.getHeight());
+    for (int radius = 0; radius < maxRadius; ++radius) {
+        for (int dy = -radius; dy <= radius; ++dy) {
+            for (int dx = -radius; dx <= radius; ++dx) {
+                const Position candidate(corner.getX() + dx, corner.getY() + dy);
+                if (grid.isValidPosition(candidate) && !grid.getCell(candidate).isObstacle()) {
+                    return candidate;
+                }
+            }
+        }
+    }
+    return corner;
+}
+
 SimulationConfig validatedConfig(const SimulationConfig& config) {
     if (config.hoursPerDay <= 0 || config.daysPerYear <= 0 || config.queenLifespanYears <= 0 ||
         config.slaverMinIntervalDays <= 0 || config.slaverMaxIntervalDays < config.slaverMinIntervalDays ||
@@ -75,7 +92,7 @@ void Simulator::stepHour() {
         };
         std::uniform_int_distribution<std::size_t> cornerDist(0, corners.size() - 1);
         const int antMaxAgeHours = config_.antLifespanYears * config_.daysPerYear * config_.hoursPerDay;
-        colony_.spawnSlaver(corners[cornerDist(rng_)], antMaxAgeHours);
+        colony_.spawnSlaver(entryPointNear(grid_, corners[cornerDist(rng_)]), antMaxAgeHours);
         nextSlaverHour_ = computeNextSlaverHour();
     }
     grid_.updatePheromones();
