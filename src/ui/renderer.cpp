@@ -5,6 +5,7 @@
 
 #include "../models/ants/ant.hpp"
 #include "../models/ants/slaver.hpp"
+#include "../models/ants/worker.hpp"
 
 namespace {
 
@@ -155,14 +156,13 @@ void ConsoleViewer::printMap(const Grid& grid, const Colony& colony) {
 
 namespace {
 
-sf::Texture loadQueenTexture() {
-    const sf::Image image("assets/ants/QUEEN.png");
+sf::Texture loadCroppedTexture(const std::string& path) {
+    const sf::Image image(path);
     const auto size = image.getSize();
     unsigned int left = size.x;
     unsigned int top = size.y;
     unsigned int right = 0;
     unsigned int bottom = 0;
-    // The asset has large transparent margins: size the actual queen, not its canvas.
     for (unsigned int y = 0; y < size.y; ++y) {
         for (unsigned int x = 0; x < size.x; ++x) {
             if (image.getPixel({x, y}).a != 0) {
@@ -174,12 +174,40 @@ sf::Texture loadQueenTexture() {
         }
     }
     if (left == size.x) {
-        throw std::runtime_error("L'image de la reine est entierement transparente");
+        throw std::runtime_error("Image entierement transparente : " + path);
     }
     return sf::Texture(image, false, sf::IntRect(
         {static_cast<int>(left), static_cast<int>(top)},
         {static_cast<int>(right - left + 1), static_cast<int>(bottom - top + 1)}));
 }
+
+void appendQuad(std::vector<sf::Vertex>& vertices, sf::Vector2f topLeft, sf::Vector2f size,
+                sf::Color color, sf::Vector2f textureSize = {0.f, 0.f}) {
+    const sf::Vector2f bottomRight = topLeft + size;
+    const sf::Vertex a{topLeft, color, {0.f, 0.f}};
+    const sf::Vertex b{{bottomRight.x, topLeft.y}, color, {textureSize.x, 0.f}};
+    const sf::Vertex c{bottomRight, color, textureSize};
+    const sf::Vertex d{{topLeft.x, bottomRight.y}, color, {0.f, textureSize.y}};
+    vertices.insert(vertices.end(), {a, b, c, a, c, d});
+}
+
+sf::Color roleColor(AntRole role) {
+    switch (role) {
+        case AntRole::QUEEN:
+            return sf::Color(241, 196, 15);
+        case AntRole::WORKER:
+            return sf::Color(52, 152, 219);
+        case AntRole::SCOUT:
+            return sf::Color(46, 204, 113);
+        case AntRole::SOLDIER:
+            return sf::Color(155, 89, 182);
+        case AntRole::SLAVER:
+            return sf::Color(231, 76, 60);
+    }
+    return sf::Color::White;
+}
+
+const sf::Color kCarryingColor(243, 156, 18);
 
 } // namespace
 
@@ -189,8 +217,11 @@ SfmlViewer::SfmlViewer(int gridWidth, int gridHeight, int cellSize)
                 sf::Texture("assets/cells/FOOD.png"),
                 sf::Texture("assets/cells/NEST.png"),
                 sf::Texture("assets/cells/OBSTACLE.png")},
-      queenTexture_(loadQueenTexture()),
-      queenSprite_(queenTexture_) {
+      antTextures_{loadCroppedTexture("assets/ants/QUEEN.png"),
+                   loadCroppedTexture("assets/ants/WORKER.png"),
+                   loadCroppedTexture("assets/ants/SCOUT.png"),
+                   loadCroppedTexture("assets/ants/SOLDIER.png"),
+                   loadCroppedTexture("assets/ants/SLAVER.png")} {
     if (gridWidth <= 0 || gridHeight <= 0 || cellSize <= 0) {
         throw std::invalid_argument("Les dimensions du rendu doivent etre positives");
     }
@@ -202,10 +233,6 @@ SfmlViewer::SfmlViewer(int gridWidth, int gridHeight, int cellSize)
     window_.create(sf::VideoMode(windowSize), "Simulation Colonie de Fourmis");
     window_.setFramerateLimit(60);
 
-    const auto queenSize = queenTexture_.getSize();
-    queenSprite_.setOrigin({queenSize.x / 2.f, queenSize.y / 2.f});
-    const float queenScale = 1.5f * cellSize_ / std::max(queenSize.x, queenSize.y);
-    queenSprite_.setScale({queenScale, queenScale});
     initializeGeometry(gridWidth, gridHeight);
 }
 
@@ -223,8 +250,6 @@ void SfmlViewer::initializeGeometry(int width, int height) {
         batchCells_[batch].resize(cellCount);
     }
     geometryInitialized_ = false;
-    queenSprite_.setPosition({(width / 2 + 0.5f) * cellSize_,
-                              (height / 2 + 0.5f) * cellSize_});
     resetView();
 }
 
@@ -344,7 +369,7 @@ void SfmlViewer::processEvents() {
     }
 }
 
-void SfmlViewer::render(const Grid& grid, const Colony&, int currentHour) {
+void SfmlViewer::render(const Grid& grid, const Colony& colony, int currentHour) {
     processEvents();
     if (!window_.isOpen()) {
         return;
@@ -365,8 +390,68 @@ void SfmlViewer::render(const Grid& grid, const Colony&, int currentHour) {
                          sf::PrimitiveType::Triangles, states);
         }
     }
-    window_.draw(queenSprite_);
+    updateAnts(colony);
+    if (!haloVertices_.empty()) {
+        window_.draw(haloVertices_.data(), haloVertices_.size(), sf::PrimitiveType::Triangles);
+    }
+    for (std::size_t role = 0; role < antVertices_.size(); ++role) {
+        if (!antVertices_[role].empty()) {
+            sf::RenderStates states;
+            states.texture = &antTextures_[role];
+            window_.draw(antVertices_[role].data(), antVertices_[role].size(),
+                         sf::PrimitiveType::Triangles, states);
+        }
+    }
+    if (pendingScreenshot_) {
+        sf::Texture capture(window_.getSize());
+        capture.update(window_);
+        if (!capture.copyToImage().saveToFile(*pendingScreenshot_)) {
+            throw std::runtime_error("Impossible d'enregistrer la capture : " + *pendingScreenshot_);
+        }
+        pendingScreenshot_.reset();
+    }
     window_.display();
+}
+
+void SfmlViewer::requestScreenshot(const std::string& path) {
+    pendingScreenshot_ = path;
+}
+
+void SfmlViewer::appendAnt(AntRole role, const Position& pos, float scale, sf::Color halo) {
+    const float cell = static_cast<float>(cellSize_);
+    const sf::Vector2f center{(pos.getX() + 0.5f) * cell, (pos.getY() + 0.5f) * cell};
+    const float haloSide = 0.8f * cell * scale;
+    halo.a = 200;
+    appendQuad(haloVertices_, center - sf::Vector2f{haloSide / 2.f, haloSide / 2.f}, {haloSide, haloSide}, halo);
+
+    const auto index = static_cast<std::size_t>(role);
+    const sf::Vector2f textureSize(antTextures_[index].getSize());
+    const float side = cell * scale / std::max(textureSize.x, textureSize.y);
+    const sf::Vector2f size{textureSize.x * side, textureSize.y * side};
+    appendQuad(antVertices_[index], center - size / 2.f, size, sf::Color::White, textureSize);
+}
+
+void SfmlViewer::updateAnts(const Colony& colony) {
+    haloVertices_.clear();
+    for (auto& vertices : antVertices_) {
+        vertices.clear();
+    }
+    for (const auto& ant : colony.getMembers()) {
+        if (!ant->isAlive()) {
+            continue;
+        }
+        const auto* worker = dynamic_cast<const Worker*>(ant.get());
+        const sf::Color halo = worker != nullptr && worker->isCarryingFood() ? kCarryingColor : roleColor(ant->getRole());
+        appendAnt(ant->getRole(), ant->getPosition(), 1.f, halo);
+    }
+    for (const auto& slaver : colony.getIntruders()) {
+        if (slaver->isAlive()) {
+            appendAnt(AntRole::SLAVER, slaver->getPosition(), 1.2f, roleColor(AntRole::SLAVER));
+        }
+    }
+    if (colony.isQueenAlive()) {
+        appendAnt(AntRole::QUEEN, colony.getCenter(), 1.5f, roleColor(AntRole::QUEEN));
+    }
 }
 
 #endif
