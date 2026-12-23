@@ -1,6 +1,7 @@
 #include "simulation.hpp"
 
 #include <array>
+#include <cmath>
 #include <limits>
 #include <stdexcept>
 
@@ -12,6 +13,19 @@ SimulationConfig validatedConfig(const SimulationConfig& config) {
         config.slaverMinIntervalDays <= 0 || config.slaverMaxIntervalDays < config.slaverMinIntervalDays ||
         config.colonyExpansionThreshold <= 0) {
         throw std::invalid_argument("Parametres de temps ou de population invalides");
+    }
+    const auto probability = [](double value) {
+        return std::isfinite(value) && value >= 0.0 && value <= 1.0;
+    };
+    if (!probability(config.workerBirthProbability) || !probability(config.soldierBirthProbability) ||
+        config.workerBirthProbability + config.soldierBirthProbability > 1.0 ||
+        !probability(config.soldierKillProbability) || !probability(config.workerExplorationRate) ||
+        !probability(config.pheromoneDepositRatio) || config.pheromoneDepositRatio == 0.0 ||
+        config.queenDailyFood < 0.0 || config.antDailyFood < 0.0 || config.slaverDailyFood < 0.0 ||
+        config.foodUnitsPerTrip <= 0.0 || config.colonyMaxHungerDays <= 0 || config.slaverMaxHungerDays <= 0 ||
+        config.birthsPerDay < 0 || config.workerMinorDays < 0 || config.scoutMinorDays < 0 ||
+        config.soldierPatrolDays <= 0 || config.larvaeStolenPerAttack < 0) {
+        throw std::invalid_argument("Parametres de comportement des fourmis invalides");
     }
     const auto hoursPerYear = static_cast<long long>(config.daysPerYear) * config.hoursPerDay;
     if (hoursPerYear > std::numeric_limits<int>::max() / config.queenLifespanYears ||
