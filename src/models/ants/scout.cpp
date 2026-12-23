@@ -38,17 +38,23 @@ void Scout::explore(Grid& grid) {
         return;
     }
 
-    std::vector<Position> unexplored;
+    // L'éclaireur se dirige vers la case qui lui révélera le plus de terrain inconnu.
+    int bestReveal = 0;
+    std::vector<Position> bestCells;
     for (const Position& candidate : candidates) {
-        if (!grid.getCell(candidate).isExplored()) {
-            unexplored.push_back(candidate);
+        const int reveal = countUnexploredAround(grid, candidate);
+        if (reveal > bestReveal) {
+            bestReveal = reveal;
+            bestCells.assign(1, candidate);
+        } else if (reveal > 0 && reveal == bestReveal) {
+            bestCells.push_back(candidate);
         }
     }
 
     // En zone connue, garder son cap permet d'atteindre la frontière plus vite qu'une marche au hasard.
     Position next{pos.getX() + heading.getX(), pos.getY() + heading.getY()};
-    if (!unexplored.empty()) {
-        next = pickRandom(unexplored);
+    if (!bestCells.empty()) {
+        next = pickRandom(bestCells);
     } else if (heading == Position{0, 0} ||
                std::find(candidates.begin(), candidates.end(), next) == candidates.end()) {
         next = pickRandom(candidates);
@@ -57,6 +63,30 @@ void Scout::explore(Grid& grid) {
     const Position previous = pos;
     if (moveTo(grid, next)) {
         heading = Position{pos.getX() - previous.getX(), pos.getY() - previous.getY()};
-        grid.getCell(pos).setExplore();
+        revealAround(grid);
+    }
+}
+
+int Scout::countUnexploredAround(const Grid& grid, const Position& center) const {
+    int count = 0;
+    for (int dy = -1; dy <= 1; ++dy) {
+        for (int dx = -1; dx <= 1; ++dx) {
+            const Position cell{center.getX() + dx, center.getY() + dy};
+            if (grid.isValidPosition(cell) && !grid.getCell(cell).isExplored()) {
+                ++count;
+            }
+        }
+    }
+    return count;
+}
+
+void Scout::revealAround(Grid& grid) const {
+    for (int dy = -1; dy <= 1; ++dy) {
+        for (int dx = -1; dx <= 1; ++dx) {
+            const Position cell{pos.getX() + dx, pos.getY() + dy};
+            if (grid.isValidPosition(cell)) {
+                grid.getCell(cell).setExplore();
+            }
+        }
     }
 }

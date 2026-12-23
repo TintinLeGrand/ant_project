@@ -1,6 +1,7 @@
 #ifndef ANT_PROJECT_MODELS_WORKER_HPP
 #define ANT_PROJECT_MODELS_WORKER_HPP
 
+#include <set>
 #include <vector>
 
 #include "models/ants/ant.hpp"
@@ -51,6 +52,7 @@ private:
     double initialReserve = 500.0;
     Position lastDirection{0, 0};
     int minorAgeHours = 15 * 24;
+    std::set<Position> visitedThisTrip;
 };
 
 #endif

@@ -306,3 +306,11 @@ TEST(GridTests, OccupancyRespectsCellCapacities)
     EXPECT_EQ(grid.getOccupancy(nest), 0);
     EXPECT_THROW(grid.addOccupant(Position(3, 0)), std::out_of_range);
 }
+
+TEST(GridTests, PositionsAreOrderedRowByRow)
+{
+    std::set<Position> positions{Position(2, 1), Position(0, 1), Position(5, 0)};
+    const std::vector<Position> expected{Position(5, 0), Position(0, 1), Position(2, 1)};
+    EXPECT_EQ(std::vector<Position>(positions.begin(), positions.end()), expected);
+    EXPECT_FALSE(Position(1, 1) < Position(1, 1));
+}

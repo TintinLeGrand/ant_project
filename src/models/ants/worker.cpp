@@ -72,27 +72,33 @@ void Worker::wanderInNest(Grid& grid) {
 
 void Worker::stepSearching(Grid& grid, Colony& colony) {
     const SimulationConfig& config = colony.getConfig();
+    if (isHomeCell(grid, pos)) {
+        visitedThisTrip.clear();
+    }
     if (pickUpFood(grid, config)) {
         return;
     }
+    visitedThisTrip.insert(pos);
 
-    const std::vector<Position> candidates = walkableNeighbors(grid, true);
-    if (candidates.empty()) {
-        return;
-    }
-
-    // Les cases déjà parcourues pendant ce voyage sont évitées pour ne pas tourner en rond.
     std::vector<Position> fresh;
-    for (const Position& candidate : candidates) {
-        if (std::find(pathMemory.begin(), pathMemory.end(), candidate) == pathMemory.end()) {
+    for (const Position& candidate : walkableNeighbors(grid, true)) {
+        if (visitedThisTrip.count(candidate) == 0) {
             fresh.push_back(candidate);
         }
     }
 
+    // Impasse : revenir d'un pas sur le chemin mémorisé pour explorer une autre branche.
+    if (fresh.empty()) {
+        moveHome(grid, true);
+        lastDirection = Position{0, 0};
+        return;
+    }
+
     const Position previous = pos;
-    const Position chosen = chooseSearchStep(grid, fresh.empty() ? candidates : fresh, config);
+    const Position chosen = chooseSearchStep(grid, fresh, config);
     if (moveTo(grid, chosen)) {
         lastDirection = Position{chosen.getX() - previous.getX(), chosen.getY() - previous.getY()};
+        visitedThisTrip.insert(chosen);
         pickUpFood(grid, config);
     }
 }
@@ -177,6 +183,7 @@ void Worker::deliverFood(Colony& colony) {
     carriedFood = 0.0;
     pheromoneReserve = initialReserve;
     lastDirection = Position{0, 0};
+    visitedThisTrip.clear();
 }
 
 void Worker::depositTrailPheromone(Cell& cell, const SimulationConfig& config) {

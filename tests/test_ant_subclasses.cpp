@@ -354,6 +354,55 @@ TEST(ScoutTest, ExploresNewCellsOnlyAfterItsMinorPeriod) {
     EXPECT_GT(explored, 20);
 }
 
+TEST(WorkerTest, SearchingWorkerBacktracksOutOfDeadEnds) {
+    const Position center{0, 2};
+    Grid grid(9, 5);
+    for (int y = 0; y < 5; ++y) {
+        for (int x = 0; x < 9; ++x) {
+            grid.setCell(Position(x, y), Cell(CellType::OBSTACLE));
+        }
+    }
+    for (int x = 0; x < 9; ++x) {
+        grid.setCell(Position(x, 2), Cell(CellType::EMPTY));
+    }
+    for (int y = 0; y < 2; ++y) {
+        grid.setCell(Position(4, y), Cell(CellType::EMPTY));
+    }
+    grid.setCell(center, Cell(CellType::COLONY));
+    grid.setCell(Position(8, 2), Cell(CellType::OBSTACLE));
+    grid.setCell(Position(4, 0), Cell(CellType::FOOD));
+    grid.getCell(Position(4, 0)).addFoodAmount(5.0);
+    for (int y = 0; y < 5; ++y) {
+        for (int x = 0; x < 9; ++x) {
+            grid.getCell(Position(x, y)).setExplored(true);
+        }
+    }
+    Colony colony(center, 10.0);
+    Worker worker(1, center, center, 8760, 500.0);
+    makeMajor(worker);
+
+    for (int h = 0; h < 40 && !worker.isCarryingFood(); ++h) {
+        worker.step(grid, colony);
+    }
+    EXPECT_TRUE(worker.isCarryingFood());
+}
+
+TEST(ScoutTest, RevealsTheCellsAroundItself) {
+    const Position center{5, 5};
+    Grid grid(11, 11);
+    grid.getCell(center).setType(CellType::COLONY);
+    Colony colony(center, 10.0);
+    Scout scout(1, center, center, 8760, 0);
+
+    scout.step(grid, colony);
+    const Position& p = scout.getPosition();
+    for (int dy = -1; dy <= 1; ++dy) {
+        for (int dx = -1; dx <= 1; ++dx) {
+            EXPECT_TRUE(grid.getCell(Position(p.getX() + dx, p.getY() + dy)).isExplored());
+        }
+    }
+}
+
 TEST(ScoutTest, InitializesAsScoutAndMinorForTwoDays) {
     const Position start{10, 10};
     const Position center{10, 10};

@@ -16,6 +16,8 @@ public:
 
 private:
     void explore(Grid& grid);
+    int countUnexploredAround(const Grid& grid, const Position& center) const;
+    void revealAround(Grid& grid) const;
 
     Position heading{0, 0};
 };
