@@ -203,6 +203,154 @@ TEST(WorkerTest, ReturningWorkerDepositsFoodAtColonyAndRefillsReserve)
     EXPECT_EQ(colony.getFoodStock(), 3);
 }
 
+namespace {
+
+Grid exploredGrid(int width, int height, const Position& nest) {
+    Grid grid(width, height);
+    for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) {
+            grid.getCell(Position(x, y)).setExplored(true);
+        }
+    }
+    grid.getCell(nest).setType(CellType::COLONY);
+    return grid;
+}
+
+void makeMajor(Worker& worker) {
+    for (int h = 0; h < 15 * 24; ++h) {
+        worker.advanceAge();
+    }
+}
+
+}
+
+TEST(WorkerTest, MinorWorkerStaysInsideTheNest) {
+    const Position center{2, 2};
+    Grid grid = exploredGrid(5, 5, center);
+    grid.getCell(Position(3, 2)).setType(CellType::COLONY);
+    Colony colony(center, 10.0);
+    Worker worker(1, center, center, 8760, 500.0);
+
+    for (int h = 0; h < 48; ++h) {
+        worker.step(grid, colony);
+        const CellType type = grid.getCell(worker.getPosition()).getType();
+        EXPECT_EQ(type, CellType::COLONY);
+    }
+}
+
+TEST(WorkerTest, MajorWorkerNeverEntersUnexploredCells) {
+    const Position center{5, 5};
+    Grid grid(11, 11);
+    grid.getCell(center).setType(CellType::COLONY);
+    grid.getCell(center).setExplored(true);
+    for (int x = 6; x <= 8; ++x) {
+        grid.getCell(Position(x, 5)).setExplored(true);
+    }
+    Colony colony(center, 10.0);
+    Worker worker(1, center, center, 8760, 500.0);
+    makeMajor(worker);
+
+    for (int h = 0; h < 50; ++h) {
+        worker.step(grid, colony);
+        EXPECT_TRUE(grid.getCell(worker.getPosition()).isExplored());
+    }
+}
+
+TEST(WorkerTest, ReturnTripFollowsPathAndLeavesDecreasingPheromones) {
+    const Position center{0, 0};
+    Grid grid = exploredGrid(7, 1, center);
+    grid.getCell(Position(5, 0)).setType(CellType::FOOD);
+    grid.getCell(Position(5, 0)).addFoodAmount(10.0);
+    SimulationConfig config;
+    config.workerExplorationRate = 0.0;
+    Colony colony(center, 0.0, config);
+    Worker worker(1, center, center, 8760, 500.0);
+    makeMajor(worker);
+
+    for (int h = 0; h < 5; ++h) {
+        worker.step(grid, colony);
+    }
+    ASSERT_EQ(worker.getPosition(), Position(5, 0));
+    ASSERT_TRUE(worker.isCarryingFood());
+    EXPECT_DOUBLE_EQ(grid.getCell(Position(5, 0)).getFoodAmount(), 9.0);
+
+    for (int h = 0; h < 5; ++h) {
+        worker.step(grid, colony);
+    }
+    EXPECT_EQ(worker.getPosition(), center);
+    EXPECT_FALSE(worker.isCarryingFood());
+    EXPECT_DOUBLE_EQ(colony.getFoodStock(), 1.0);
+    EXPECT_DOUBLE_EQ(worker.getPheromoneReserve(), 500.0);
+    for (int x = 1; x < 4; ++x) {
+        const double nearFood = grid.getCell(Position(x + 1, 0)).getPheromoneLevel();
+        const double nearNest = grid.getCell(Position(x, 0)).getPheromoneLevel();
+        EXPECT_GT(nearNest, 0.0);
+        EXPECT_GT(nearFood, nearNest);
+    }
+}
+
+TEST(WorkerTest, SearchingWorkerClimbsThePheromoneTrail) {
+    const Position center{2, 2};
+    Grid grid = exploredGrid(5, 5, center);
+    grid.getCell(Position(3, 3)).setPheromoneLevel(10.0);
+    grid.getCell(Position(4, 4)).setPheromoneLevel(20.0);
+    SimulationConfig config;
+    config.workerExplorationRate = 0.0;
+    Colony colony(center, 10.0, config);
+    Worker worker(1, center, center, 8760, 500.0);
+    makeMajor(worker);
+
+    worker.step(grid, colony);
+    EXPECT_EQ(worker.getPosition(), Position(3, 3));
+    worker.step(grid, colony);
+    EXPECT_EQ(worker.getPosition(), Position(4, 4));
+}
+
+TEST(WorkerTest, DyingWorkerDropsCarriedFoodOnItsCell) {
+    const Position center{0, 0};
+    Grid grid = exploredGrid(3, 1, center);
+    grid.getCell(Position(2, 0)).setType(CellType::FOOD);
+    grid.getCell(Position(2, 0)).addFoodAmount(1.0);
+    Colony colony(center, 10.0);
+    Worker worker(1, Position(2, 0), center, 15 * 24 + 2, 500.0);
+    makeMajor(worker);
+
+    worker.step(grid, colony);
+    ASSERT_TRUE(worker.isCarryingFood());
+    EXPECT_EQ(grid.getCell(Position(2, 0)).getType(), CellType::EMPTY);
+
+    worker.step(grid, colony);
+    EXPECT_FALSE(worker.isAlive());
+    EXPECT_FALSE(worker.isCarryingFood());
+    EXPECT_EQ(grid.getCell(Position(2, 0)).getType(), CellType::FOOD);
+    EXPECT_DOUBLE_EQ(grid.getCell(Position(2, 0)).getFoodAmount(), 1.0);
+}
+
+TEST(ScoutTest, ExploresNewCellsOnlyAfterItsMinorPeriod) {
+    const Position center{10, 10};
+    Grid grid(21, 21);
+    grid.getCell(center).setType(CellType::COLONY);
+    grid.getCell(center).setExplored(true);
+    Colony colony(center, 10.0);
+    Scout scout(1, center, center, 8760);
+
+    for (int h = 1; h < 2 * 24; ++h) {
+        scout.step(grid, colony);
+        EXPECT_EQ(scout.getPosition(), center);
+    }
+
+    for (int h = 0; h < 30; ++h) {
+        scout.step(grid, colony);
+    }
+    int explored = 0;
+    for (int y = 0; y < grid.getHeight(); ++y) {
+        for (int x = 0; x < grid.getWidth(); ++x) {
+            explored += grid.getCell(Position(x, y)).isExplored();
+        }
+    }
+    EXPECT_GT(explored, 20);
+}
+
 TEST(ScoutTest, InitializesAsScoutAndMinorForTwoDays) {
     const Position start{10, 10};
     const Position center{10, 10};

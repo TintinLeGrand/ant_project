@@ -87,11 +87,13 @@ void Colony::spawnAnt(AntRole role, const Position& pos, int maxAgeHours, const 
         }
         case AntRole::WORKER: {
             members_.push_back(std::make_unique<Worker>(
-                id, pos, center_, maxAgeHours, config.majorWorkerPheromoneReserve));
+                id, pos, center_, maxAgeHours, config.majorWorkerPheromoneReserve,
+                config.workerMinorDays * config.hoursPerDay));
             break;
         }
         case AntRole::SCOUT: {
-            members_.push_back(std::make_unique<Scout>(id, pos, center_, maxAgeHours));
+            members_.push_back(std::make_unique<Scout>(
+                id, pos, center_, maxAgeHours, config.scoutMinorDays * config.hoursPerDay));
             break;
         }
         case AntRole::SOLDIER: {

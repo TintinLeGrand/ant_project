@@ -9,10 +9,15 @@ public:
     Scout(int id,
           const Position& startPos,
           const Position& center,
-          int maxAgeHours);
+          int maxAgeHours,
+          int minorAgeHours = 2 * 24);
 
     void step(Grid& grid, Colony& colony) override;
-    bool isMinor() const;
+
+private:
+    void explore(Grid& grid);
+
+    Position heading{0, 0};
 };
 
 #endif
