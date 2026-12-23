@@ -5,6 +5,8 @@
 
 namespace
 {
+constexpr double kNegligiblePheromone = 1e-6;
+
 int validateDimension(int dimension)
 {
     if (dimension <= 0 || dimension % 2 == 0)
@@ -97,7 +99,8 @@ void Grid::updatePheromones()
                 else
                 {
                     cell.evaporate(evaporationRate);
-                    cell.setPheromoneLevel(cell.getPheromoneLevel(), pheromoneSaturation);
+                    const double level = cell.getPheromoneLevel();
+                    cell.setPheromoneLevel(level < kNegligiblePheromone ? 0.0 : level, pheromoneSaturation);
                 }
             }
         return;
@@ -135,10 +138,13 @@ void Grid::updatePheromones()
                 pheromoneBuffer[static_cast<std::size_t>(neighbor.getY()) * width + neighbor.getX()] += share;
         }
 
+    // Les traces négligeables sont effacées : sinon la diffusion finit par toucher toute la carte.
     for (int y = 0; y < height; ++y)
         for (int x = 0; x < width; ++x)
-            cells[y][x].setPheromoneLevel(
-                pheromoneBuffer[static_cast<std::size_t>(y) * width + x], pheromoneSaturation);
+        {
+            const double level = pheromoneBuffer[static_cast<std::size_t>(y) * width + x];
+            cells[y][x].setPheromoneLevel(level < kNegligiblePheromone ? 0.0 : level, pheromoneSaturation);
+        }
 }
 
 bool Grid::isValidPosition(const Position& pos) const

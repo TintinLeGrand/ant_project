@@ -76,9 +76,10 @@ void Ant::seedRandom(std::uint32_t seed) {
 
 void Ant::recordStep(const Position& p) {
     // Un retour sur une case déjà mémorisée supprime la boucle : le chemin reste le plus court connu.
-    const auto known = std::find(pathMemory.begin(), pathMemory.end(), p);
-    if (known != pathMemory.end()) {
-        pathMemory.erase(known + 1, pathMemory.end());
+    // La recherche part de la fin, car une fourmi qui recule retrouve presque toujours une case récente.
+    const auto known = std::find(pathMemory.rbegin(), pathMemory.rend(), p);
+    if (known != pathMemory.rend()) {
+        pathMemory.erase(known.base(), pathMemory.end());
         return;
     }
     pathMemory.push_back(p);

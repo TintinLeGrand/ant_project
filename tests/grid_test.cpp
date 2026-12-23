@@ -307,6 +307,25 @@ TEST(GridTests, OccupancyRespectsCellCapacities)
     EXPECT_THROW(grid.addOccupant(Position(3, 0)), std::out_of_range);
 }
 
+TEST(GridTests, NegligiblePheromonesAreCleared)
+{
+    SimulationConfig config;
+    config.diffusionRate = 0.0;
+    Grid grid(3, 1, config);
+    grid.getCell(Position(0, 0)).setPheromoneLevel(1.0e-6);
+    grid.getCell(Position(1, 0)).setPheromoneLevel(1.0);
+    grid.updatePheromones();
+    EXPECT_DOUBLE_EQ(grid.getCell(Position(0, 0)).getPheromoneLevel(), 0.0);
+    EXPECT_DOUBLE_EQ(grid.getCell(Position(1, 0)).getPheromoneLevel(), 0.95);
+
+    config.diffusionRate = 0.5;
+    Grid diffusing(3, 1, config);
+    diffusing.getCell(Position(0, 0)).setPheromoneLevel(1.5e-6);
+    diffusing.updatePheromones();
+    EXPECT_DOUBLE_EQ(diffusing.getCell(Position(0, 0)).getPheromoneLevel(), 0.0);
+    EXPECT_DOUBLE_EQ(diffusing.getCell(Position(1, 0)).getPheromoneLevel(), 0.0);
+}
+
 TEST(GridTests, PositionsAreOrderedRowByRow)
 {
     std::set<Position> positions{Position(2, 1), Position(0, 1), Position(5, 0)};
