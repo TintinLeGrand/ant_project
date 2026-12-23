@@ -15,7 +15,7 @@
 #include "cell.hpp"
 #include "grid.hpp"
 
-Colony::Colony(const Position& centerPos, int initialFood)
+Colony::Colony(const Position& centerPos, double initialFood)
     : center_(centerPos),
       foodStock_(initialFood),
       pendingLarvaeBonus_(0),
@@ -46,12 +46,12 @@ const Position& Colony::getCenter() const {
     return center_;
 }
 
-int Colony::getFoodStock() const {
+double Colony::getFoodStock() const {
     return foodStock_;
 }
 
-void Colony::depositFood(int amount) {
-    if (amount > 0) {
+void Colony::depositFood(double amount) {
+    if (amount > 0.0) {
         foodStock_ += amount;
     }
 }
@@ -60,8 +60,8 @@ int Colony::getPendingLarvaeBonus() const {
     return pendingLarvaeBonus_;
 }
 
-bool Colony::consumeFood(int amount) {
-    if (amount <= 0) {
+bool Colony::consumeFood(double amount) {
+    if (amount <= 0.0) {
         return true;
     }
     if (foodStock_ < amount) {

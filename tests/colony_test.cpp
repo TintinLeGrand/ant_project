@@ -30,6 +30,21 @@ TEST(ColonyTests, ColonyDepositAndConsumeFoodTests)
     EXPECT_EQ(colony.getFoodStock(), 5);
 }
 
+TEST(ColonyTests, ColonyHandlesFractionalFoodUnits)
+{
+    Colony colony(Position(0, 0), 0.02);
+
+    EXPECT_TRUE(colony.consumeFood(0.01));
+    EXPECT_DOUBLE_EQ(colony.getFoodStock(), 0.01);
+    EXPECT_TRUE(colony.consumeFood(0.001));
+    EXPECT_DOUBLE_EQ(colony.getFoodStock(), 0.009);
+    EXPECT_FALSE(colony.consumeFood(0.01));
+    EXPECT_DOUBLE_EQ(colony.getFoodStock(), 0.009);
+
+    colony.depositFood(0.5);
+    EXPECT_DOUBLE_EQ(colony.getFoodStock(), 0.509);
+}
+
 TEST(ColonyTests, QueenAliveAndPopulationTracking)
 {
     SimulationConfig config;

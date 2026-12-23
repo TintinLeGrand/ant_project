@@ -16,7 +16,7 @@ struct SimulationConfig;
 
 class Colony {
 public:
-    Colony(const Position& centerPos, int initialFood);
+    Colony(const Position& centerPos, double initialFood);
     ~Colony();
 
     Colony(const Colony&) = delete;
@@ -27,9 +27,9 @@ public:
     void initialize(Grid& grid, const SimulationConfig& config);
 
     const Position& getCenter() const;
-    int getFoodStock() const;
-    void depositFood(int amount);
-    bool consumeFood(int amount);
+    double getFoodStock() const;
+    void depositFood(double amount);
+    bool consumeFood(double amount);
 
     void spawnAnt(AntRole role, const Position& pos, int maxAgeHours, const SimulationConfig& config);
     void spawnSlaver(const Position& corner, int maxAgeHours);
@@ -49,7 +49,7 @@ public:
 
 private:
     Position center_;
-    int foodStock_ = 0;
+    double foodStock_ = 0.0;
     int pendingLarvaeBonus_ = 0;
     int nextAntId_ = 1;
     std::vector<Position> colonyCells_;
