@@ -30,8 +30,14 @@ public:
         return open;
     }
 
+    int getStepsPerFrame() const override {
+        return renderCount < pausedRenders ? 0 : stepsPerFrame;
+    }
+
     int renderCount = 0;
     int stopAfterRenders = 0;
+    int pausedRenders = 0;
+    int stepsPerFrame = 1;
     bool open = true;
 };
 
@@ -273,6 +279,56 @@ TEST(SimulatorTest, FullSizeColonyLivesOnItsInitialStock) {
         EXPECT_LE(stats.births, 40 * cfg.birthsPerDay + stats.larvaeRescued);
         EXPECT_GE(stats.births, 40 * cfg.birthsPerDay - stats.larvaeStolen);
         EXPECT_GT(stats.foodCollected + colony.getFoodStock(), 0.0);
+    }
+    std::remove(logPath.c_str());
+}
+
+
+TEST(SimulatorTest, ViewerControlsPauseAndSpeed) {
+    const std::string logPath = "build/test_sim_viewer_speed.txt";
+    SimulationConfig cfg;
+    cfg.gridWidth = 5;
+    cfg.gridHeight = 5;
+    cfg.obstacleCoverage = 0.0;
+    cfg.smallFoodCoverage = 0.0;
+    cfg.largeFoodStockCount = 0;
+    cfg.seed = 3;
+    {
+        Simulator sim(cfg, logPath);
+        CustomViewer viewer;
+        viewer.pausedRenders = 4;
+        viewer.stepsPerFrame = 10;
+        viewer.stopAfterRenders = 6;
+
+        sim.run(&viewer);
+
+        EXPECT_EQ(viewer.renderCount, 6);
+        EXPECT_EQ(sim.getCurrentHour(), 20);
+        EXPECT_FALSE(sim.isFinished());
+    }
+    std::remove(logPath.c_str());
+}
+
+TEST(SimulatorTest, FastViewerNeverStepsPastTheEnd) {
+    const std::string logPath = "build/test_sim_viewer_end.txt";
+    SimulationConfig cfg;
+    cfg.gridWidth = 5;
+    cfg.gridHeight = 5;
+    cfg.obstacleCoverage = 0.0;
+    cfg.smallFoodCoverage = 0.0;
+    cfg.largeFoodStockCount = 0;
+    cfg.queenLifespanYears = 1;
+    cfg.daysPerYear = 2;
+    {
+        Simulator sim(cfg, logPath);
+        CustomViewer viewer;
+        viewer.stepsPerFrame = 100;
+
+        sim.run(&viewer);
+
+        EXPECT_TRUE(sim.isFinished());
+        EXPECT_EQ(sim.getCurrentHour(), 2 * cfg.hoursPerDay);
+        EXPECT_EQ(viewer.renderCount, 1);
     }
     std::remove(logPath.c_str());
 }

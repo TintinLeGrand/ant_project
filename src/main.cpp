@@ -19,6 +19,9 @@ int main()
         SfmlViewer viewer(grid.getWidth(), grid.getHeight());
         viewer.render(grid, simulator.getColony(), simulator.getCurrentHour());
         simulator.run(&viewer);
+        while (viewer.isOpen()) {
+            viewer.render(grid, simulator.getColony(), simulator.getCurrentHour());
+        }
 #else
         ConsoleViewer viewer;
         viewer.render(grid, simulator.getColony(), simulator.getCurrentHour());
