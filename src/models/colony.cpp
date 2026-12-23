@@ -15,8 +15,9 @@
 #include "cell.hpp"
 #include "grid.hpp"
 
-Colony::Colony(const Position& centerPos, double initialFood)
-    : center_(centerPos),
+Colony::Colony(const Position& centerPos, double initialFood, const SimulationConfig& config)
+    : config_(config),
+      center_(centerPos),
       foodStock_(initialFood),
       pendingLarvaeBonus_(0),
       nextAntId_(1) {
@@ -26,6 +27,7 @@ Colony::Colony(const Position& centerPos, double initialFood)
 Colony::~Colony() = default;
 
 void Colony::initialize(Grid& grid, const SimulationConfig& config) {
+    config_ = config;
     colonyCells_.clear();
     colonyCells_.push_back(center_);
     members_.clear();
@@ -44,6 +46,10 @@ void Colony::initialize(Grid& grid, const SimulationConfig& config) {
 
 const Position& Colony::getCenter() const {
     return center_;
+}
+
+const SimulationConfig& Colony::getConfig() const {
+    return config_;
 }
 
 double Colony::getFoodStock() const {
@@ -173,6 +179,8 @@ void Colony::updateExpansion(Grid& grid, int expansionThreshold) {
 }
 
 void Colony::stepAll(Grid& grid, const SimulationConfig& config, int currentHour) {
+    rebuildOccupancy(grid);
+
     if (queen_ != nullptr && queen_->isAlive()) {
         queen_->step(grid, *this);
     }
@@ -204,7 +212,7 @@ void Colony::stepAll(Grid& grid, const SimulationConfig& config, int currentHour
         intruders_.end());
 
     if (currentHour % config.hoursPerDay == 0 && queen_ != nullptr && queen_->isAlive()) {
-        static thread_local std::mt19937 rng(std::random_device{}());
+        std::mt19937& rng = Ant::randomGenerator();
         std::uniform_real_distribution<double> dist(0.0, 1.0);
 
         const int antMaxAgeHours = config.antLifespanYears * config.daysPerYear * config.hoursPerDay;
@@ -232,6 +240,24 @@ void Colony::stepAll(Grid& grid, const SimulationConfig& config, int currentHour
     }
 
     updateExpansion(grid, config.colonyExpansionThreshold);
+}
+
+void Colony::rebuildOccupancy(Grid& grid) const {
+    grid.clearOccupancy();
+    const auto occupy = [&grid](const Ant& ant) {
+        if (ant.isAlive() && grid.isValidPosition(ant.getPosition())) {
+            grid.addOccupant(ant.getPosition());
+        }
+    };
+    if (queen_ != nullptr) {
+        occupy(*queen_);
+    }
+    for (const auto& ant : members_) {
+        occupy(*ant);
+    }
+    for (const auto& slaver : intruders_) {
+        occupy(*slaver);
+    }
 }
 
 bool Colony::isQueenAlive() const {

@@ -64,6 +64,7 @@ void Worker::step(Grid& grid, Colony& colony) {
     }
 
     advanceAge();
+    eat(grid, colony);
     if (!isAlive()) {
         dropFoodIfCarrying(grid);
         return;

@@ -23,12 +23,13 @@ Scout::Scout(int id,
              int maxAgeHours)
     : Worker(id, AntRole::SCOUT, startPos, center, maxAgeHours, 0.0) {}
 
-void Scout::step(Grid& grid, Colony&) {
+void Scout::step(Grid& grid, Colony& colony) {
     if (!isAlive()) {
         return;
     }
 
     advanceAge();
+    eat(grid, colony);
     if (!isAlive()) {
         dropFoodIfCarrying(grid);
         return;

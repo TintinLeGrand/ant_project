@@ -1,34 +1,18 @@
 #include "models/ants/queen.hpp"
 
+#include "config.hpp"
 #include "models/colony.hpp"
-
-namespace {
-constexpr int kQueenMaxHungerHours = 10 * 24;
-}
 
 Queen::Queen(int id, const Position& center, int maxAgeHours)
     : Ant(id, AntRole::QUEEN, center, center, maxAgeHours) {}
 
-void Queen::step(Grid&, Colony& colony) {
+void Queen::step(Grid& grid, Colony& colony) {
     if (!isAlive()) {
         return;
     }
 
     advanceAge();
-    if (!isAlive()) {
-        return;
-    }
-
-    if (colony.consumeFood(1)) {
-        hungerHours = 0;
-    } else {
-        ++hungerHours;
-        if (hungerHours >= kQueenMaxHungerHours) {
-            alive = false;
-        }
-    }
-
-    recordStep(pos);
+    eat(grid, colony);
 }
 
 void Queen::notifyAttacked() {
@@ -42,4 +26,8 @@ void Queen::resetDailyCounters() {
 
 bool Queen::isAttackedToday() const {
     return attackedToday;
+}
+
+double Queen::getDailyRation(const SimulationConfig& config) const {
+    return config.queenDailyFood;
 }

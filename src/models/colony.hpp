@@ -5,6 +5,7 @@
 #include <memory>
 #include <vector>
 
+#include "../config.hpp"
 #include "ants/ant_role.hpp"
 #include "position.hpp"
 
@@ -12,11 +13,10 @@ class Ant;
 class Grid;
 class Queen;
 class Slaver;
-struct SimulationConfig;
 
 class Colony {
 public:
-    Colony(const Position& centerPos, double initialFood);
+    Colony(const Position& centerPos, double initialFood, const SimulationConfig& config = {});
     ~Colony();
 
     Colony(const Colony&) = delete;
@@ -27,6 +27,7 @@ public:
     void initialize(Grid& grid, const SimulationConfig& config);
 
     const Position& getCenter() const;
+    const SimulationConfig& getConfig() const;
     double getFoodStock() const;
     void depositFood(double amount);
     bool consumeFood(double amount);
@@ -48,6 +49,9 @@ public:
     int getPendingLarvaeBonus() const;
 
 private:
+    void rebuildOccupancy(Grid& grid) const;
+
+    SimulationConfig config_;
     Position center_;
     double foodStock_ = 0.0;
     int pendingLarvaeBonus_ = 0;

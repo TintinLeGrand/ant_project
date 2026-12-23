@@ -14,8 +14,10 @@ public:
     void resetDailyCounters();
     bool isAttackedToday() const;
 
+protected:
+    double getDailyRation(const SimulationConfig& config) const override;
+
 private:
-    int hungerHours = 0;
     bool attackedToday = false;
     int birthsToday = 0;
     bool firstBornDone = false;

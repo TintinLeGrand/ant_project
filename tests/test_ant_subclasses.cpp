@@ -53,20 +53,47 @@ TEST(QueenTest, StepAdvancesAgeAndDiesAtMaxAge) {
     EXPECT_FALSE(queen.isAlive());
 }
 
-TEST(QueenTest, ConsumesFoodEachHourAndDiesIfStarvingTooLong) {
+TEST(QueenTest, ConsumesDailyRationAndDiesAfterTenDaysWithoutFood) {
     const Position center{10, 10};
     Queen queen(1, center, 87600);
     Grid grid(21, 21);
-    Colony colony(center, 1);
+    Colony colony(center, 0.015);
 
-    queen.step(grid, colony);
-    EXPECT_EQ(colony.getFoodStock(), 0);
+    for (int h = 0; h < 24; ++h) {
+        queen.step(grid, colony);
+    }
+    EXPECT_DOUBLE_EQ(colony.getFoodStock(), 0.005);
+    EXPECT_EQ(queen.getDaysWithoutFood(), 0);
+
+    for (int h = 0; h < 9 * 24; ++h) {
+        queen.step(grid, colony);
+    }
     EXPECT_TRUE(queen.isAlive());
+    EXPECT_EQ(queen.getDaysWithoutFood(), 9);
 
-    for (int h = 0; h < 10 * 24; ++h) {
+    for (int h = 0; h < 24; ++h) {
         queen.step(grid, colony);
     }
     EXPECT_FALSE(queen.isAlive());
+}
+
+TEST(QueenTest, HungryQueenRecoversWhenFoodComesBack) {
+    const Position center{10, 10};
+    Queen queen(1, center, 87600);
+    Grid grid(21, 21);
+    Colony colony(center, 0.0);
+
+    for (int h = 0; h < 5 * 24; ++h) {
+        queen.step(grid, colony);
+    }
+    EXPECT_EQ(queen.getDaysWithoutFood(), 5);
+
+    colony.depositFood(1.0);
+    for (int h = 0; h < 24; ++h) {
+        queen.step(grid, colony);
+    }
+    EXPECT_EQ(queen.getDaysWithoutFood(), 0);
+    EXPECT_DOUBLE_EQ(colony.getFoodStock(), 0.99);
 }
 
 TEST(QueenTest, ColonyProducesNoBirthsNextDayWhenQueenWasAttacked) {

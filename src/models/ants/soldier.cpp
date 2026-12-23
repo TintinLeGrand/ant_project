@@ -35,12 +35,13 @@ Soldier::Soldier(int id,
                  int maxAgeHours)
     : Ant(id, AntRole::SOLDIER, startPos, center, maxAgeHours) {}
 
-void Soldier::step(Grid& grid, Colony&) {
+void Soldier::step(Grid& grid, Colony& colony) {
     if (!isAlive()) {
         return;
     }
 
     advanceAge();
+    eat(grid, colony);
     if (!isAlive()) {
         return;
     }

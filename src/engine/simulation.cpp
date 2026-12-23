@@ -6,6 +6,7 @@
 #include <stdexcept>
 
 #include "map_generator.hpp"
+#include "../models/ants/ant.hpp"
 
 namespace {
 SimulationConfig validatedConfig(const SimulationConfig& config) {
@@ -41,8 +42,9 @@ Simulator::Simulator(const SimulationConfig& config, const std::string& logPath)
     : config_(validatedConfig(config)),
       rng_(config_.seed ? *config_.seed : std::random_device{}()),
       grid_(generateMap(config_, rng_)),
-      colony_(Position(config_.gridWidth / 2, config_.gridHeight / 2), config_.initialColonyFood),
+      colony_(Position(config_.gridWidth / 2, config_.gridHeight / 2), config_.initialColonyFood, config_),
       logger_(logPath) {
+    Ant::seedRandom(rng_());
     colony_.initialize(grid_, config_);
     nextSlaverHour_ = computeNextSlaverHour();
     logger_.writeHeader();
