@@ -88,7 +88,8 @@ TEST(SimulatorTest, StepHourAdvancesTimeAndLogs) {
     }
 
     const std::string content = readAllFile(logPath);
-    EXPECT_NE(content.find("# hour day population food_stock total_pheromones\n0 0 1 2 0\n"), std::string::npos);
+    EXPECT_NE(content.find("# hour day population food_stock total_pheromones minor_workers"), std::string::npos);
+    EXPECT_NE(content.find("carrying_workers\n0 0 1 2 0 "), std::string::npos);
     EXPECT_NE(content.find("\n1 0 "), std::string::npos);
     EXPECT_NE(content.find("\n2 0 "), std::string::npos);
 
@@ -116,7 +117,7 @@ TEST(SimulatorTest, QueenInitialStateAndLifespanUseConfiguredHours) {
         EXPECT_EQ(colony.getTotalPopulation(), 1u);
         EXPECT_DOUBLE_EQ(colony.getFoodStock(), 2.0);
         EXPECT_EQ(sim.getGrid().getCell(Position(0, 0)).getType(), CellType::COLONY);
-        EXPECT_NE(readAllFile(logPath).find("\n0 0 1 2 0\n"), std::string::npos);
+        EXPECT_NE(readAllFile(logPath).find("\n0 0 1 2 0 "), std::string::npos);
         sim.stepHour();
         EXPECT_EQ(sim.getCurrentHour(), 1);
         EXPECT_TRUE(colony.isQueenAlive());
@@ -204,5 +205,73 @@ TEST(SimulatorTest, RunStopsWhenViewerCloses) {
     EXPECT_EQ(viewer.renderCount, 3);
     EXPECT_FALSE(viewer.isOpen());
 
+    std::remove(logPath.c_str());
+}
+
+TEST(EvolutionLoggerTest, DetailedRecordWritesEveryColumnInHeaderOrder) {
+    std::ostringstream output;
+    EvolutionLogger logger(output);
+    logger.writeHeader();
+
+    EvolutionRecord record;
+    record.hour = 48;
+    record.population = 10;
+    record.foodStock = 1.5;
+    record.totalPheromones = 20.0;
+    record.minorWorkers = 4;
+    record.majorWorkers = 3;
+    record.scouts = 1;
+    record.soldiers = 1;
+    record.slavers = 2;
+    record.births = 9;
+    record.larvaeStolen = 2;
+    record.larvaeRescued = 2;
+    record.slaversKilled = 1;
+    record.slaversEscaped = 0;
+    record.foodCollected = 6.0;
+    record.starvedAnts = 0;
+    record.exploredCells = 30;
+    record.nestCells = 1;
+    record.carryingWorkers = 2;
+    logger.logStep(record);
+
+    std::istringstream lines(output.str());
+    std::string header;
+    std::string row;
+    std::getline(lines, header);
+    std::getline(lines, row);
+    EXPECT_EQ(row, "48 2 10 1.5 20 4 3 1 1 2 9 2 2 1 0 6 0 30 1 2");
+
+    std::istringstream headerWords(header.substr(2));
+    std::istringstream rowWords(row);
+    std::string word;
+    int headerColumns = 0;
+    int rowColumns = 0;
+    while (headerWords >> word) {
+        ++headerColumns;
+    }
+    while (rowWords >> word) {
+        ++rowColumns;
+    }
+    EXPECT_EQ(headerColumns, rowColumns);
+}
+
+TEST(SimulatorTest, FullSizeColonyLivesOnItsInitialStock) {
+    const std::string logPath = "build/test_sim_survival.txt";
+    SimulationConfig cfg;
+    cfg.seed = 2025;
+    {
+        Simulator sim(cfg, logPath);
+        for (int hour = 0; hour < 40 * cfg.hoursPerDay; ++hour) {
+            sim.stepHour();
+        }
+        const Colony& colony = sim.getColony();
+        EXPECT_TRUE(colony.isQueenAlive());
+        EXPECT_GT(colony.getCountByRole(AntRole::SCOUT), 0u);
+        const ColonyStats& stats = colony.getStats();
+        EXPECT_LE(stats.births, 40 * cfg.birthsPerDay + stats.larvaeRescued);
+        EXPECT_GE(stats.births, 40 * cfg.birthsPerDay - stats.larvaeStolen);
+        EXPECT_GT(stats.foodCollected + colony.getFoodStock(), 0.0);
+    }
     std::remove(logPath.c_str());
 }

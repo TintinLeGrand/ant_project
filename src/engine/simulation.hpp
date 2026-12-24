@@ -32,6 +32,7 @@ public:
 
 private:
     int computeNextSlaverHour() const;
+    EvolutionRecord makeRecord() const;
 
     SimulationConfig config_;
     mutable std::mt19937 rng_;
