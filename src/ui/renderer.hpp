@@ -56,6 +56,8 @@ class SfmlViewer : public IViewer {
             return window_.isOpen();
         }
 
+        int getStepsPerFrame() const override;
+        bool isPaused() const;
         void requestScreenshot(const std::string& path);
         void setOverlayMode(OverlayMode mode);
         void setFogEnabled(bool enabled);
@@ -73,6 +75,8 @@ class SfmlViewer : public IViewer {
         void updateViewSize();
         void resetView();
         void processEvents();
+        void handleKey(sf::Keyboard::Key key);
+        void changeSpeed(int delta);
         void updateAnts(const Colony& colony);
         void initializeOverlay();
         void updateOverlay(const Grid& grid, double pheromoneSaturation);
@@ -115,6 +119,10 @@ class SfmlViewer : public IViewer {
         sf::View panelView_;
         std::vector<sf::Vertex> panelVertices_;
         int exploredCells_ = 0;
+        std::size_t speedIndex_ = 2;
+        bool paused_ = false;
+        bool stepRequested_ = false;
+        int currentHour_ = 0;
 };
 
 #endif

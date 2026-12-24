@@ -215,6 +215,7 @@ const sf::Color kPanelColor(20, 20, 28, 235);
 const sf::Color kTextColor(230, 230, 235);
 constexpr float kPanelWidth = 330.f;
 constexpr float kPanelMargin = 14.f;
+constexpr std::array<int, 8> kSpeeds{1, 2, 6, 12, 24, 72, 168, 720};
 
 std::string cellTypeName(CellType type) {
     switch (type) {
@@ -386,9 +387,7 @@ void SfmlViewer::processEvents() {
             updateViewSize();
             dragging_ = false;
         } else if (const auto* key = event->getIf<sf::Event::KeyPressed>()) {
-            if (key->code == sf::Keyboard::Key::Home) {
-                resetView();
-            }
+            handleKey(key->code);
         } else if (const auto* wheel = event->getIf<sf::Event::MouseWheelScrolled>()) {
             if (wheel->wheel == sf::Mouse::Wheel::Vertical) {
                 const auto before = window_.mapPixelToCoords(wheel->position, view_);
@@ -418,6 +417,8 @@ void SfmlViewer::processEvents() {
 }
 
 void SfmlViewer::render(const Grid& grid, const Colony& colony, int currentHour) {
+    currentHour_ = currentHour;
+    stepRequested_ = false;
     processEvents();
     if (!window_.isOpen()) {
         return;
@@ -596,6 +597,7 @@ std::string SfmlViewer::describeColony(const Colony& colony, int currentHour) co
         << "Annee " << day / config.daysPerYear + 1 << "  -  Jour " << day
         << "  -  " << currentHour % config.hoursPerDay << " h\n"
         << (colony.isQueenAlive() ? "Reine vivante" : "Reine morte : simulation terminee") << "\n"
+        << (paused_ ? "EN PAUSE" : "En cours") << "  -  " << kSpeeds[speedIndex_] << " h par image\n"
         << "Calque : " << overlayName(overlayMode_) << (fogEnabled_ ? " + brouillard" : "") << "\n\n"
         << "Population : " << colony.getTotalPopulation() << "\n"
         << "   Ouvrieres mineures : " << colony.getWorkerCount(WorkerStage::MINOR) << "\n"
@@ -693,6 +695,69 @@ void SfmlViewer::drawPanel(const Grid& grid, const Colony& colony, int currentHo
     text_.setString(describeHoveredCell(grid, colony));
     text_.setPosition({kPanelMargin, top});
     window_.draw(text_);
+
+    text_.setString("Espace : pause    N : heure suivante\n"
+                    "+ / - : vitesse    P : calque    B : brouillard\n"
+                    "C : capture    Origine : recentrer\n"
+                    "Molette : zoom    Clic gauche : deplacer");
+    text_.setPosition({kPanelMargin, size.y - text_.getLocalBounds().size.y - 2.f * kPanelMargin});
+    window_.draw(text_);
+}
+
+int SfmlViewer::getStepsPerFrame() const {
+    if (paused_) {
+        return stepRequested_ ? 1 : 0;
+    }
+    return kSpeeds[speedIndex_];
+}
+
+bool SfmlViewer::isPaused() const {
+    return paused_;
+}
+
+void SfmlViewer::changeSpeed(int delta) {
+    const int next = static_cast<int>(speedIndex_) + delta;
+    speedIndex_ = static_cast<std::size_t>(std::clamp(next, 0, static_cast<int>(kSpeeds.size()) - 1));
+}
+
+void SfmlViewer::handleKey(sf::Keyboard::Key key) {
+    switch (key) {
+        case sf::Keyboard::Key::Escape:
+            window_.close();
+            break;
+        case sf::Keyboard::Key::Space:
+            paused_ = !paused_;
+            break;
+        case sf::Keyboard::Key::N:
+        case sf::Keyboard::Key::Right:
+            stepRequested_ = paused_;
+            break;
+        case sf::Keyboard::Key::Add:
+        case sf::Keyboard::Key::Equal:
+        case sf::Keyboard::Key::Up:
+            changeSpeed(1);
+            break;
+        case sf::Keyboard::Key::Subtract:
+        case sf::Keyboard::Key::Hyphen:
+        case sf::Keyboard::Key::Down:
+            changeSpeed(-1);
+            break;
+        case sf::Keyboard::Key::P:
+            setOverlayMode(overlayMode_ == OverlayMode::NONE ? OverlayMode::PHEROMONES
+                : overlayMode_ == OverlayMode::PHEROMONES ? OverlayMode::TRAFFIC : OverlayMode::NONE);
+            break;
+        case sf::Keyboard::Key::B:
+            setFogEnabled(!fogEnabled_);
+            break;
+        case sf::Keyboard::Key::C:
+            requestScreenshot("capture_heure_" + std::to_string(currentHour_) + ".png");
+            break;
+        case sf::Keyboard::Key::Home:
+            resetView();
+            break;
+        default:
+            break;
+    }
 }
 
 #endif
