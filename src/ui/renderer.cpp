@@ -151,6 +151,7 @@ void ConsoleViewer::printMap(const Grid& grid, const Colony& colony) {
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <stdexcept>
 #include <string>
 
@@ -208,6 +209,14 @@ sf::Color roleColor(AntRole role) {
 }
 
 const sf::Color kCarryingColor(243, 156, 18);
+const sf::Color kFogColor(10, 10, 20, 150);
+
+float logarithmicIntensity(double value, double maximum) {
+    if (value <= 0.0 || maximum <= 0.0) {
+        return 0.f;
+    }
+    return static_cast<float>(std::min(1.0, std::log1p(value) / std::log1p(maximum)));
+}
 
 } // namespace
 
@@ -250,6 +259,7 @@ void SfmlViewer::initializeGeometry(int width, int height) {
         batchCells_[batch].resize(cellCount);
     }
     geometryInitialized_ = false;
+    initializeOverlay();
     resetView();
 }
 
@@ -390,6 +400,14 @@ void SfmlViewer::render(const Grid& grid, const Colony& colony, int currentHour)
                          sf::PrimitiveType::Triangles, states);
         }
     }
+    if (overlayDirty_ || lastOverlayHour_ != currentHour) {
+        updateOverlay(grid, colony.getConfig().pheromoneSaturation);
+        lastOverlayHour_ = currentHour;
+        overlayDirty_ = false;
+    }
+    if (overlayMode_ != OverlayMode::NONE || fogEnabled_) {
+        window_.draw(overlayVertices_.data(), overlayVertices_.size(), sf::PrimitiveType::Triangles);
+    }
     updateAnts(colony);
     if (!haloVertices_.empty()) {
         window_.draw(haloVertices_.data(), haloVertices_.size(), sf::PrimitiveType::Triangles);
@@ -415,6 +433,16 @@ void SfmlViewer::render(const Grid& grid, const Colony& colony, int currentHour)
 
 void SfmlViewer::requestScreenshot(const std::string& path) {
     pendingScreenshot_ = path;
+}
+
+void SfmlViewer::setOverlayMode(OverlayMode mode) {
+    overlayMode_ = mode;
+    overlayDirty_ = true;
+}
+
+void SfmlViewer::setFogEnabled(bool enabled) {
+    fogEnabled_ = enabled;
+    overlayDirty_ = true;
 }
 
 void SfmlViewer::appendAnt(AntRole role, const Position& pos, float scale, sf::Color halo) {
@@ -451,6 +479,48 @@ void SfmlViewer::updateAnts(const Colony& colony) {
     }
     if (colony.isQueenAlive()) {
         appendAnt(AntRole::QUEEN, colony.getCenter(), 1.5f, roleColor(AntRole::QUEEN));
+    }
+}
+
+void SfmlViewer::initializeOverlay() {
+    overlayVertices_.clear();
+    overlayVertices_.reserve(static_cast<std::size_t>(gridWidth_) * gridHeight_ * 6);
+    const float cell = static_cast<float>(cellSize_);
+    for (int y = 0; y < gridHeight_; ++y) {
+        for (int x = 0; x < gridWidth_; ++x) {
+            appendQuad(overlayVertices_, {x * cell, y * cell}, {cell, cell}, sf::Color::Transparent);
+        }
+    }
+    overlayDirty_ = true;
+}
+
+sf::Color SfmlViewer::overlayColor(const Grid& grid, const Position& pos, double pheromoneSaturation) const {
+    const Cell& cell = grid.getCell(pos);
+    if (fogEnabled_ && !cell.isExplored()) {
+        return kFogColor;
+    }
+    if (overlayMode_ == OverlayMode::PHEROMONES) {
+        const float intensity = logarithmicIntensity(cell.getPheromoneLevel(), pheromoneSaturation);
+        return sf::Color(200, 40, 255, static_cast<std::uint8_t>(230.f * intensity));
+    }
+    if (overlayMode_ == OverlayMode::TRAFFIC && grid.getTraffic(pos) > 0) {
+        const float intensity = logarithmicIntensity(grid.getTraffic(pos), grid.getMaxTraffic());
+        return sf::Color(static_cast<std::uint8_t>(255.f - 75.f * intensity),
+                         static_cast<std::uint8_t>(90.f * (1.f - intensity)), 0,
+                         static_cast<std::uint8_t>(240.f * intensity * intensity));
+    }
+    return sf::Color::Transparent;
+}
+
+void SfmlViewer::updateOverlay(const Grid& grid, double pheromoneSaturation) {
+    std::size_t vertex = 0;
+    for (int y = 0; y < gridHeight_; ++y) {
+        for (int x = 0; x < gridWidth_; ++x) {
+            const sf::Color color = overlayColor(grid, Position(x, y), pheromoneSaturation);
+            for (std::size_t corner = 0; corner < 6; ++corner) {
+                overlayVertices_[vertex++].color = color;
+            }
+        }
     }
 }
 

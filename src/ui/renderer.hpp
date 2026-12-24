@@ -40,6 +40,12 @@ class ConsoleViewer : public IViewer {
 #include <cstddef>
 #include <vector>
 
+enum class OverlayMode {
+    NONE,
+    PHEROMONES,
+    TRAFFIC
+};
+
 class SfmlViewer : public IViewer {
     public:
         SfmlViewer(int gridWidth, int gridHeight, int cellSize = 8);
@@ -51,6 +57,8 @@ class SfmlViewer : public IViewer {
         }
 
         void requestScreenshot(const std::string& path);
+        void setOverlayMode(OverlayMode mode);
+        void setFogEnabled(bool enabled);
 
     private:
         struct CachedCell {
@@ -66,6 +74,9 @@ class SfmlViewer : public IViewer {
         void resetView();
         void processEvents();
         void updateAnts(const Colony& colony);
+        void initializeOverlay();
+        void updateOverlay(const Grid& grid, double pheromoneSaturation);
+        sf::Color overlayColor(const Grid& grid, const Position& pos, double pheromoneSaturation) const;
         void appendAnt(AntRole role, const Position& pos, float scale, sf::Color halo);
 
         int cellSize_;
@@ -82,6 +93,11 @@ class SfmlViewer : public IViewer {
         std::array<sf::Texture, 5> antTextures_;
         std::array<std::vector<sf::Vertex>, 5> antVertices_;
         std::vector<sf::Vertex> haloVertices_;
+        std::vector<sf::Vertex> overlayVertices_;
+        OverlayMode overlayMode_ = OverlayMode::PHEROMONES;
+        bool fogEnabled_ = true;
+        bool overlayDirty_ = true;
+        std::optional<int> lastOverlayHour_;
         sf::View view_;
         float zoom_ = 1.f;
         bool dragging_ = false;
