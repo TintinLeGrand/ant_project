@@ -22,7 +22,8 @@ Grid::Grid(int width, int height, const SimulationConfig& config)
       maxColonyCellCapacity(config.maxColonyCellCapacity),
       pheromoneSaturation(config.pheromoneSaturation),
       evaporationRate(config.evaporationRate), diffusionRate(config.diffusionRate),
-      occupancy(static_cast<std::size_t>(this->width) * this->height, 0)
+      occupancy(static_cast<std::size_t>(this->width) * this->height, 0),
+      traffic(occupancy.size(), 0)
 {
     if (maxCellCapacity <= 0 || maxColonyCellCapacity <= 0 ||
         !std::isfinite(pheromoneSaturation) || pheromoneSaturation <= 0.0 ||
@@ -50,6 +51,8 @@ void Grid::setWidth(int newWidth)
         row.resize(newWidth);
     width = newWidth;
     occupancy.assign(static_cast<std::size_t>(width) * height, 0);
+    traffic.assign(occupancy.size(), 0);
+    maxTraffic = 0;
 }
 
 void Grid::setHeight(int newHeight)
@@ -62,6 +65,8 @@ void Grid::setHeight(int newHeight)
         cells[y].resize(width);
     height = newHeight;
     occupancy.assign(static_cast<std::size_t>(width) * height, 0);
+    traffic.assign(occupancy.size(), 0);
+    maxTraffic = 0;
 }
 
 Cell& Grid::getCell(const Position& pos)
@@ -222,4 +227,19 @@ void Grid::removeOccupant(const Position& pos)
 void Grid::clearOccupancy()
 {
     std::fill(occupancy.begin(), occupancy.end(), 0);
+}
+
+int Grid::getTraffic(const Position& pos) const
+{
+    return traffic[indexOf(pos)];
+}
+
+int Grid::getMaxTraffic() const
+{
+    return maxTraffic;
+}
+
+void Grid::recordPassage(const Position& pos)
+{
+    maxTraffic = std::max(maxTraffic, ++traffic[indexOf(pos)]);
 }

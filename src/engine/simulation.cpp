@@ -129,13 +129,19 @@ EvolutionRecord Simulator::makeRecord() const {
     return record;
 }
 
-void Simulator::run(IViewer* viewer) {
+bool Simulator::isFinished() const {
     const int maxHours = config_.queenLifespanYears * config_.daysPerYear * config_.hoursPerDay;
-    while (currentHour_ < maxHours && colony_.isQueenAlive() &&
-           (viewer == nullptr || viewer->isOpen())) {
-        stepHour();
+    return currentHour_ >= maxHours || !colony_.isQueenAlive();
+}
+
+void Simulator::run(IViewer* viewer) {
+    while (!isFinished() && (viewer == nullptr || viewer->isOpen())) {
+        const int steps = viewer == nullptr ? 1 : viewer->getStepsPerFrame();
+        for (int step = 0; step < steps && !isFinished(); ++step) {
+            stepHour();
+        }
         if (viewer != nullptr) {
-            viewer->render(grid_, currentHour_);
+            viewer->render(grid_, colony_, currentHour_);
         }
     }
 }

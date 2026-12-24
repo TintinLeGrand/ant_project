@@ -19,7 +19,7 @@ std::string readAllFile(const std::string& path) {
 
 class CustomViewer : public IViewer {
 public:
-    void render(const Grid&, int) override {
+    void render(const Grid&, const Colony&, int) override {
         ++renderCount;
         if (stopAfterRenders > 0 && renderCount >= stopAfterRenders) {
             open = false;
@@ -30,8 +30,14 @@ public:
         return open;
     }
 
+    int getStepsPerFrame() const override {
+        return renderCount < pausedRenders ? 0 : stepsPerFrame;
+    }
+
     int renderCount = 0;
     int stopAfterRenders = 0;
+    int pausedRenders = 0;
+    int stepsPerFrame = 1;
     bool open = true;
 };
 
@@ -61,10 +67,11 @@ TEST(EvolutionLoggerTest, ThrowsWhenLogFileCannotBeOpened) {
 TEST(ConsoleViewerTest, IsOpenByDefaultAndRespectsPeriod) {
     ConsoleViewer viewer(24);
     const Grid grid(5, 5);
+    const Colony colony(Position(2, 2), 2.0);
 
     EXPECT_TRUE(viewer.isOpen());
-    EXPECT_NO_THROW(viewer.render(grid, 12));
-    EXPECT_NO_THROW(viewer.render(grid, 24));
+    EXPECT_NO_THROW(viewer.render(grid, colony, 12));
+    EXPECT_NO_THROW(viewer.render(grid, colony, 24));
 }
 
 TEST(SimulatorTest, StepHourAdvancesTimeAndLogs) {
@@ -274,4 +281,83 @@ TEST(SimulatorTest, FullSizeColonyLivesOnItsInitialStock) {
         EXPECT_GT(stats.foodCollected + colony.getFoodStock(), 0.0);
     }
     std::remove(logPath.c_str());
+}
+
+
+TEST(SimulatorTest, ViewerControlsPauseAndSpeed) {
+    const std::string logPath = "build/test_sim_viewer_speed.txt";
+    SimulationConfig cfg;
+    cfg.gridWidth = 5;
+    cfg.gridHeight = 5;
+    cfg.obstacleCoverage = 0.0;
+    cfg.smallFoodCoverage = 0.0;
+    cfg.largeFoodStockCount = 0;
+    cfg.seed = 3;
+    {
+        Simulator sim(cfg, logPath);
+        CustomViewer viewer;
+        viewer.pausedRenders = 4;
+        viewer.stepsPerFrame = 10;
+        viewer.stopAfterRenders = 6;
+
+        sim.run(&viewer);
+
+        EXPECT_EQ(viewer.renderCount, 6);
+        EXPECT_EQ(sim.getCurrentHour(), 20);
+        EXPECT_FALSE(sim.isFinished());
+    }
+    std::remove(logPath.c_str());
+}
+
+TEST(SimulatorTest, FastViewerNeverStepsPastTheEnd) {
+    const std::string logPath = "build/test_sim_viewer_end.txt";
+    SimulationConfig cfg;
+    cfg.gridWidth = 5;
+    cfg.gridHeight = 5;
+    cfg.obstacleCoverage = 0.0;
+    cfg.smallFoodCoverage = 0.0;
+    cfg.largeFoodStockCount = 0;
+    cfg.queenLifespanYears = 1;
+    cfg.daysPerYear = 2;
+    {
+        Simulator sim(cfg, logPath);
+        CustomViewer viewer;
+        viewer.stepsPerFrame = 100;
+
+        sim.run(&viewer);
+
+        EXPECT_TRUE(sim.isFinished());
+        EXPECT_EQ(sim.getCurrentHour(), 2 * cfg.hoursPerDay);
+        EXPECT_EQ(viewer.renderCount, 1);
+    }
+    std::remove(logPath.c_str());
+}
+
+
+TEST(ConsoleViewerTest, ReportsColonyStateAndDrawsMapAroundTheNest) {
+    SimulationConfig config;
+    Grid grid(7, 7);
+    grid.setCell(Position(4, 3), Cell(CellType::OBSTACLE));
+    Cell food(CellType::FOOD);
+    food.addFoodAmount(5.0);
+    grid.setCell(Position(2, 3), food);
+    Colony colony(Position(3, 3), 2.0);
+    colony.initialize(grid, config);
+    colony.spawnAnt(AntRole::SOLDIER, Position(3, 2), 100, config);
+    colony.spawnSlaver(Position(3, 4), 100);
+
+    std::ostringstream output;
+    ConsoleViewer viewer(24, 1, output);
+    viewer.render(grid, colony, 24);
+    viewer.render(grid, colony, 24);
+    viewer.render(grid, colony, 30);
+
+    const std::string text = output.str();
+    EXPECT_NE(text.find("Grille 7x7"), std::string::npos);
+    EXPECT_NE(text.find("[Jour 1 | Heure 24] Reine vivante | Population 2"), std::string::npos);
+    EXPECT_NE(text.find("soldats 1"), std::string::npos);
+    EXPECT_NE(text.find("Nourriture 2.000"), std::string::npos);
+    EXPECT_NE(text.find("Esclavagistes 1"), std::string::npos);
+    EXPECT_NE(text.find("-----\n| s |\n|*Q#|\n| X |\n-----\n"), std::string::npos);
+    EXPECT_EQ(text.find("[Jour 1", text.find("[Jour 1") + 1), std::string::npos);
 }
