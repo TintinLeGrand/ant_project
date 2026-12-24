@@ -77,6 +77,12 @@ class SfmlViewer : public IViewer {
         void initializeOverlay();
         void updateOverlay(const Grid& grid, double pheromoneSaturation);
         sf::Color overlayColor(const Grid& grid, const Position& pos, double pheromoneSaturation) const;
+        void drawPanel(const Grid& grid, const Colony& colony, int currentHour);
+        void drawLegend(float top);
+        std::string describeColony(const Colony& colony, int currentHour) const;
+        std::string describeHoveredCell(const Grid& grid, const Colony& colony) const;
+        std::optional<Position> hoveredCell() const;
+        bool isOverMap(sf::Vector2i pixel) const;
         void appendAnt(AntRole role, const Position& pos, float scale, sf::Color halo);
 
         int cellSize_;
@@ -104,6 +110,11 @@ class SfmlViewer : public IViewer {
         sf::Vector2i previousMousePosition_;
         std::optional<int> lastTitleHour_;
         std::optional<std::string> pendingScreenshot_;
+        sf::Font font_;
+        sf::Text text_;
+        sf::View panelView_;
+        std::vector<sf::Vertex> panelVertices_;
+        int exploredCells_ = 0;
 };
 
 #endif

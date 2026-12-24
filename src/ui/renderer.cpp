@@ -152,6 +152,7 @@ void ConsoleViewer::printMap(const Grid& grid, const Colony& colony) {
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 
@@ -210,6 +211,36 @@ sf::Color roleColor(AntRole role) {
 
 const sf::Color kCarryingColor(243, 156, 18);
 const sf::Color kFogColor(10, 10, 20, 150);
+const sf::Color kPanelColor(20, 20, 28, 235);
+const sf::Color kTextColor(230, 230, 235);
+constexpr float kPanelWidth = 330.f;
+constexpr float kPanelMargin = 14.f;
+
+std::string cellTypeName(CellType type) {
+    switch (type) {
+        case CellType::EMPTY:
+            return "vide";
+        case CellType::FOOD:
+            return "nourriture";
+        case CellType::COLONY:
+            return "nid";
+        case CellType::OBSTACLE:
+            return "obstacle";
+    }
+    return "?";
+}
+
+std::string overlayName(OverlayMode mode) {
+    switch (mode) {
+        case OverlayMode::NONE:
+            return "aucun";
+        case OverlayMode::PHEROMONES:
+            return "pheromones";
+        case OverlayMode::TRAFFIC:
+            return "trafic cumule";
+    }
+    return "?";
+}
 
 float logarithmicIntensity(double value, double maximum) {
     if (value <= 0.0 || maximum <= 0.0) {
@@ -230,14 +261,16 @@ SfmlViewer::SfmlViewer(int gridWidth, int gridHeight, int cellSize)
                    loadCroppedTexture("assets/ants/WORKER.png"),
                    loadCroppedTexture("assets/ants/SCOUT.png"),
                    loadCroppedTexture("assets/ants/SOLDIER.png"),
-                   loadCroppedTexture("assets/ants/SLAVER.png")} {
+                   loadCroppedTexture("assets/ants/SLAVER.png")},
+      font_("assets/EncodeSansExpanded-Regular.ttf"),
+      text_(font_, "", 13) {
     if (gridWidth <= 0 || gridHeight <= 0 || cellSize <= 0) {
         throw std::invalid_argument("Les dimensions du rendu doivent etre positives");
     }
 
     const auto desktop = sf::VideoMode::getDesktopMode().size;
     const sf::Vector2u windowSize{
-        std::min(1200u, desktop.x > 80 ? desktop.x - 80 : desktop.x),
+        std::min(1400u, desktop.x > 80 ? desktop.x - 80 : desktop.x),
         std::min(900u, desktop.y > 100 ? desktop.y - 100 : desktop.y)};
     window_.create(sf::VideoMode(windowSize), "Simulation Colonie de Fourmis");
     window_.setFramerateLimit(60);
@@ -324,11 +357,16 @@ void SfmlViewer::updateViewSize() {
     if (windowSize.x == 0 || windowSize.y == 0) {
         return;
     }
-    const float aspect = static_cast<float>(windowSize.x) / windowSize.y;
+    const sf::Vector2f window(windowSize);
+    const float panelWidth = std::min(kPanelWidth, window.x / 2.f);
+    const float mapAreaWidth = window.x - panelWidth;
+    const float aspect = mapAreaWidth / window.y;
     const float mapWidth = static_cast<float>(gridWidth_) * cellSize_;
     const float mapHeight = static_cast<float>(gridHeight_) * cellSize_;
     const float height = std::max(mapHeight, mapWidth / aspect);
     view_.setSize({height * aspect * zoom_, height * zoom_});
+    view_.setViewport(sf::FloatRect({panelWidth / window.x, 0.f}, {mapAreaWidth / window.x, 1.f}));
+    panelView_ = sf::View(sf::FloatRect({0.f, 0.f}, window));
 }
 
 void SfmlViewer::resetView() {
@@ -359,7 +397,7 @@ void SfmlViewer::processEvents() {
                 view_.move(before - window_.mapPixelToCoords(wheel->position, view_));
             }
         } else if (const auto* pressed = event->getIf<sf::Event::MouseButtonPressed>()) {
-            if (pressed->button == sf::Mouse::Button::Left) {
+            if (pressed->button == sf::Mouse::Button::Left && isOverMap(pressed->position)) {
                 dragging_ = true;
                 previousMousePosition_ = pressed->position;
             }
@@ -420,6 +458,7 @@ void SfmlViewer::render(const Grid& grid, const Colony& colony, int currentHour)
                          sf::PrimitiveType::Triangles, states);
         }
     }
+    drawPanel(grid, colony, currentHour);
     if (pendingScreenshot_) {
         sf::Texture capture(window_.getSize());
         capture.update(window_);
@@ -514,14 +553,146 @@ sf::Color SfmlViewer::overlayColor(const Grid& grid, const Position& pos, double
 
 void SfmlViewer::updateOverlay(const Grid& grid, double pheromoneSaturation) {
     std::size_t vertex = 0;
+    exploredCells_ = 0;
     for (int y = 0; y < gridHeight_; ++y) {
         for (int x = 0; x < gridWidth_; ++x) {
             const sf::Color color = overlayColor(grid, Position(x, y), pheromoneSaturation);
+            exploredCells_ += grid.getCell(Position(x, y)).isExplored();
             for (std::size_t corner = 0; corner < 6; ++corner) {
                 overlayVertices_[vertex++].color = color;
             }
         }
     }
+}
+
+bool SfmlViewer::isOverMap(sf::Vector2i pixel) const {
+    const auto windowSize = window_.getSize();
+    const float panelWidth = std::min(kPanelWidth, windowSize.x / 2.f);
+    return pixel.x >= panelWidth && pixel.x < static_cast<int>(windowSize.x) &&
+        pixel.y >= 0 && pixel.y < static_cast<int>(windowSize.y);
+}
+
+std::optional<Position> SfmlViewer::hoveredCell() const {
+    const sf::Vector2i pixel = sf::Mouse::getPosition(window_);
+    if (!window_.hasFocus() || !isOverMap(pixel)) {
+        return std::nullopt;
+    }
+    const sf::Vector2f world = window_.mapPixelToCoords(pixel, view_);
+    const Position cell(static_cast<int>(std::floor(world.x / cellSize_)),
+                        static_cast<int>(std::floor(world.y / cellSize_)));
+    if (cell.getX() < 0 || cell.getY() < 0 || cell.getX() >= gridWidth_ || cell.getY() >= gridHeight_) {
+        return std::nullopt;
+    }
+    return cell;
+}
+
+std::string SfmlViewer::describeColony(const Colony& colony, int currentHour) const {
+    const SimulationConfig& config = colony.getConfig();
+    const int day = currentHour / config.hoursPerDay;
+    const ColonyStats& stats = colony.getStats();
+    const int cellCount = gridWidth_ * gridHeight_;
+    std::ostringstream out;
+    out << "COLONIE DE FOURMIS\n\n"
+        << "Annee " << day / config.daysPerYear + 1 << "  -  Jour " << day
+        << "  -  " << currentHour % config.hoursPerDay << " h\n"
+        << (colony.isQueenAlive() ? "Reine vivante" : "Reine morte : simulation terminee") << "\n"
+        << "Calque : " << overlayName(overlayMode_) << (fogEnabled_ ? " + brouillard" : "") << "\n\n"
+        << "Population : " << colony.getTotalPopulation() << "\n"
+        << "   Ouvrieres mineures : " << colony.getWorkerCount(WorkerStage::MINOR) << "\n"
+        << "   Ouvrieres majeures : " << colony.getWorkerCount(WorkerStage::MAJOR) << "\n"
+        << "   dont porteuses : " << colony.getCarryingWorkerCount() << "\n"
+        << "   Eclaireurs : " << colony.getCountByRole(AntRole::SCOUT) << "\n"
+        << "   Soldats : " << colony.getCountByRole(AntRole::SOLDIER) << "\n"
+        << "Naissances : " << stats.births << "\n"
+        << "Mortes de faim : " << stats.starvedAnts << "\n\n"
+        << std::fixed << std::setprecision(3)
+        << "Stock du nid : " << colony.getFoodStock() << "\n"
+        << std::setprecision(0)
+        << "Nourriture rapportee : " << stats.foodCollected << "\n"
+        << "Cases du nid : " << colony.getColonyCells().size() << "\n"
+        << "Cases explorees : " << exploredCells_ << " ("
+        << 100.0 * exploredCells_ / std::max(1, cellCount) << " %)\n\n"
+        << "Esclavagistes presents : " << colony.getCountByRole(AntRole::SLAVER) << "\n"
+        << "   tues : " << stats.slaversKilled << "  -  enfuis : " << stats.slaversEscaped << "\n"
+        << "   larves volees : " << stats.larvaeStolen << "  -  sauvees : " << stats.larvaeRescued << "\n";
+    return out.str();
+}
+
+std::string SfmlViewer::describeHoveredCell(const Grid& grid, const Colony& colony) const {
+    const std::optional<Position> cell = hoveredCell();
+    if (!cell) {
+        return "Survolez une case pour la decrire";
+    }
+    std::array<int, 5> occupants{};
+    for (const auto& ant : colony.getMembers()) {
+        if (ant->isAlive() && ant->getPosition() == *cell) {
+            ++occupants[static_cast<std::size_t>(ant->getRole())];
+        }
+    }
+    for (const auto& slaver : colony.getIntruders()) {
+        if (slaver->isAlive() && slaver->getPosition() == *cell) {
+            ++occupants[static_cast<std::size_t>(AntRole::SLAVER)];
+        }
+    }
+    if (colony.isQueenAlive() && colony.getCenter() == *cell) {
+        ++occupants[static_cast<std::size_t>(AntRole::QUEEN)];
+    }
+
+    const Cell& data = grid.getCell(*cell);
+    std::ostringstream out;
+    out << "Case (" << cell->getX() << ", " << cell->getY() << ") : " << cellTypeName(data.getType())
+        << (data.isExplored() ? "" : ", inexploree") << "\n"
+        << std::fixed << std::setprecision(2)
+        << "   nourriture " << data.getFoodAmount() << "  -  pheromones " << data.getPheromoneLevel() << "\n"
+        << "   passages " << grid.getTraffic(*cell) << "\n"
+        << "   R " << occupants[0] << "  O " << occupants[1] << "  E " << occupants[2]
+        << "  S " << occupants[3] << "  X " << occupants[4];
+    return out.str();
+}
+
+void SfmlViewer::drawLegend(float top) {
+    const std::array<std::pair<sf::Color, const char*>, 6> entries{{
+        {roleColor(AntRole::QUEEN), "Reine"},
+        {roleColor(AntRole::WORKER), "Ouvriere"},
+        {kCarryingColor, "Ouvriere chargee"},
+        {roleColor(AntRole::SCOUT), "Eclaireur"},
+        {roleColor(AntRole::SOLDIER), "Soldat"},
+        {roleColor(AntRole::SLAVER), "Esclavagiste"},
+    }};
+    panelVertices_.clear();
+    for (std::size_t i = 0; i < entries.size(); ++i) {
+        const float x = kPanelMargin + (i % 2) * 150.f;
+        const float y = top + (i / 2) * 20.f;
+        appendQuad(panelVertices_, {x, y + 3.f}, {11.f, 11.f}, entries[i].first);
+    }
+    window_.draw(panelVertices_.data(), panelVertices_.size(), sf::PrimitiveType::Triangles);
+    for (std::size_t i = 0; i < entries.size(); ++i) {
+        text_.setString(entries[i].second);
+        text_.setPosition({kPanelMargin + (i % 2) * 150.f + 18.f, top + (i / 2) * 20.f});
+        window_.draw(text_);
+    }
+}
+
+void SfmlViewer::drawPanel(const Grid& grid, const Colony& colony, int currentHour) {
+    window_.setView(panelView_);
+    const sf::Vector2f size = panelView_.getSize();
+    const float panelWidth = std::min(kPanelWidth, size.x / 2.f);
+    panelVertices_.clear();
+    appendQuad(panelVertices_, {0.f, 0.f}, {panelWidth, size.y}, kPanelColor);
+    window_.draw(panelVertices_.data(), panelVertices_.size(), sf::PrimitiveType::Triangles);
+
+    text_.setFillColor(kTextColor);
+    text_.setString(describeColony(colony, currentHour));
+    text_.setPosition({kPanelMargin, kPanelMargin});
+    window_.draw(text_);
+
+    float top = kPanelMargin + text_.getLocalBounds().size.y + 24.f;
+    drawLegend(top);
+    top += 70.f;
+
+    text_.setString(describeHoveredCell(grid, colony));
+    text_.setPosition({kPanelMargin, top});
+    window_.draw(text_);
 }
 
 #endif
